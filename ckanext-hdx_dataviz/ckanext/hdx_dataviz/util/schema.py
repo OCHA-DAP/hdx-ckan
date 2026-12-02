@@ -2,6 +2,7 @@ import ckan.plugins.toolkit as toolkit
 import ckanext.hdx_dataviz.helpers.helpers as h
 from ckan.lib.navl.validators import default, ignore_missing, ignore_empty
 from ckan.logic.validators import boolean_validator, url_validator, natural_number_validator
+from ckanext.hdx_theme.util.schema import fix_show_schema_extras_id
 
 get_converter = toolkit.get_converter
 Invalid = toolkit.Invalid
@@ -43,7 +44,9 @@ def showcase_show_schema_wrapper(original_schema):
             'priority': [get_converter('convert_from_extras'), ignore_empty, natural_number_validator],
 
         })
-        return schema
+        # the showcase show schema keeps core's default_extras_schema(), and the search
+        # index validates it with no user, see fix_show_schema_extras_id
+        return fix_show_schema_extras_id(schema)
     return schema_function
 
 

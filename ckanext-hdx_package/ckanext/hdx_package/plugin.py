@@ -460,7 +460,6 @@ class HDXPackagePlugin(plugins.SingletonPlugin, tk.DefaultDatasetForm):
             'package_update': hdx_update.package_update,
             'package_patch': hdx_patch.package_patch,
             'package_resource_reorder': hdx_update.package_resource_reorder,
-            'dataset_purge': hdx_delete.dataset_purge,
             'hdx_dataset_purge': hdx_delete.hdx_dataset_purge,
             # 'hdx_get_activity_list': hdx_actions.hdx_get_activity_list,
             'hdx_package_update_metadata': hdx_update.hdx_package_update_metadata,
@@ -588,6 +587,7 @@ class HDXPackagePlugin(plugins.SingletonPlugin, tk.DefaultDatasetForm):
         return {
             'package_create': authorize.package_create,
             'package_update': authorize.package_update,
+            'dataset_purge': authorize.dataset_purge,
             'hdx_resource_id_list': authorize.hdx_resource_id_list,
             'hdx_send_mail_contributor': authorize.hdx_send_mail_contributor,
             'hdx_send_mail_members': authorize.hdx_send_mail_members,
