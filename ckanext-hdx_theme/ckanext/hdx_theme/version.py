@@ -1,1 +1,1 @@
-hdx_version = 'v3.3.2'
+hdx_version = 'v3.4.0'
