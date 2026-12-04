@@ -314,9 +314,15 @@ groups:
       - key: hdx.analytics.mixpanel.token
         example: < regular secret key format >
         description: Mixpanel Token
-      - key: hdx.analytics.mixpanel.secret
+      - key: hdx.analytics.mixpanel.project_id
+        example: "1234567"
+        description: Mixpanel project id, sent with JQL requests
+      - key: hdx.analytics.mixpanel.service_account.username
+        example: < service account username >
+        description: Mixpanel service account username, used for JQL requests
+      - key: hdx.analytics.mixpanel.service_account.secret
         example: < regular secret key format >
-        description: Mixpanel Secret
+        description: Mixpanel service account secret, used for JQL requests
       - key: hdx.analytics.mixpanel.warning_threshold_seconds
         type: int
         default: 90

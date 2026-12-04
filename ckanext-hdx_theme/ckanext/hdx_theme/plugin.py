@@ -48,6 +48,7 @@ h = tk.h
 @tk.blanket.config_declarations
 class HDXThemePlugin(plugins.SingletonPlugin):
     plugins.implements(plugins.IConfigurer)
+    plugins.implements(plugins.IConfigurable)
     plugins.implements(plugins.ITemplateHelpers)
     plugins.implements(plugins.IActions)
     plugins.implements(plugins.IAuthFunctions)
@@ -87,6 +88,11 @@ class HDXThemePlugin(plugins.SingletonPlugin):
         self.__add_spatial_config_for_checks(config)
         self.__add_hxl_proxy_url_for_checks(config)
         self.__add_wp_faq_url_for_checks(config)
+
+    # IConfigurable
+    def configure(self, config):
+        from ckanext.hdx_theme.util.jql import validate_mixpanel_jql_config
+        validate_mixpanel_jql_config(config)
 
     def __add_gis_layer_config_for_checks(self, config):
         gis_layer_api = config.get('hdx.gis.layer_import_url') or ''

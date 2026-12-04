@@ -48,6 +48,9 @@ services:
       - "./.git:/srv/ckan/.git"
     environment:
       HDX_HOURS_MIXPANEL_CACHE: 1
+      HDX_MIXPANEL_PROJECT_ID: ci-not-configured
+      HDX_MIXPANEL_SERVICE_ACCOUNT_USERNAME: ci-not-configured
+      HDX_MIXPANEL_SERVICE_ACCOUNT_SECRET: ci-not-configured
       HDX_CKANDB_ADDR: 'dbckan'
       HDX_CKANDB_PORT: 5432
       HDX_CKANDB_DB: ckan
