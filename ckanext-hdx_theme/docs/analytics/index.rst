@@ -27,7 +27,14 @@ Setup steps for seeing mixpanel stats in HDX
 --------------------------------------------
 
 #. The latest `schema.xml <../../../ckanext-hdx_search/ckanext/hdx_search/hdx-solr/schema.xml>`_ needs to be used in solr
-#. The **mixpanel secret** must be set in prod.ini under :code:`hdx.analytics.mixpanel.secret = OVERWRITE_WITH_SECRET_FROM_MP_PROJECT`
+#. The JQL queries go to the Mixpanel Query API (:code:`https://mixpanel.com/api/query/jql`) and need these set in prod.ini:
+
+   * :code:`hdx.analytics.mixpanel.project_id` (env :code:`HDX_MIXPANEL_PROJECT_ID`)
+   * :code:`hdx.analytics.mixpanel.service_account.username` (env :code:`HDX_MIXPANEL_SERVICE_ACCOUNT_USERNAME`)
+   * :code:`hdx.analytics.mixpanel.service_account.secret` (env :code:`HDX_MIXPANEL_SERVICE_ACCOUNT_SECRET`)
+
+   CKAN refuses to start if any of them is empty, except on local instances (site url host ending in
+   :code:`.local`) and in tests.
 #. By default (as set in `common-config-ini.txt <../../../common-config-ini.txt>`_) the time for cache expiration is 1h.
    The setting responsible for this is :code:`hdx.analytics.hours_for_results_in_cache`. We should set this to **12** hours.
 #. There is a new **paster** command that updates solr with the latest information from mixpanel. Please note that the

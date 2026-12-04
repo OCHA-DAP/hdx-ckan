@@ -87,7 +87,9 @@ hdx.gis.layer_import_url = http://${HDX_GEOPREVIEW_API}/api/add-layer/dataset/{d
 hdx.gis.resource_pbf_url = //${HDX_DOMAIN}/gis/{resource_id}/{z}/{x}/{y}.pbf
 
 hdx.analytics.mixpanel.token = ${HDX_MIXPANEL_TOKEN}
-hdx.analytics.mixpanel.secret = ${HDX_MIXPANEL_SECRET}
+hdx.analytics.mixpanel.project_id = ${HDX_MIXPANEL_PROJECT_ID}
+hdx.analytics.mixpanel.service_account.username = ${HDX_MIXPANEL_SERVICE_ACCOUNT_USERNAME}
+hdx.analytics.mixpanel.service_account.secret = ${HDX_MIXPANEL_SERVICE_ACCOUNT_SECRET}
 hdx.analytics.enqueue_url    = http://${HDX_ANALYTICS_API}/api/send-analytics
 #hdx.analytics.enqueue_url    = http://${HDX_GISLAYER_ADDR}:${HDX_GISLAYER_PORT}/api/send-analytics
 hdx.analytics.hours_for_results_in_cache = ${HDX_HOURS_MIXPANEL_CACHE}
