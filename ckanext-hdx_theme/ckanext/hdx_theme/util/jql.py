@@ -5,6 +5,7 @@ from dogpile.cache import make_region
 from datetime import datetime, timedelta, timezone
 from collections import OrderedDict
 from functools import wraps
+from urllib.parse import urlparse
 
 import ckan.plugins.toolkit as tk
 
@@ -27,7 +28,18 @@ dogpile_jql_region.configure_from_config(dogpile_config, dogpile_config_filter)
 if dogpile_config_filter == 'cache.redis.':
     dogpile_jql_region.region_invalidator = HDXRedisInvalidationStrategy(dogpile_jql_region)
 
-CONFIG_API_SECRET = config.get('hdx.analytics.mixpanel.secret')
+MIXPANEL_JQL_URL = 'https://mixpanel.com/api/query/jql'
+
+CONFIG_KEY_PROJECT_ID = 'hdx.analytics.mixpanel.project_id'
+CONFIG_KEY_SA_USERNAME = 'hdx.analytics.mixpanel.service_account.username'
+CONFIG_KEY_SA_SECRET = 'hdx.analytics.mixpanel.service_account.secret'
+
+CONFIG_PROJECT_ID = config.get(CONFIG_KEY_PROJECT_ID)
+CONFIG_SA_USERNAME = config.get(CONFIG_KEY_SA_USERNAME)
+CONFIG_SA_SECRET = config.get(CONFIG_KEY_SA_SECRET)
+
+TEST_SITE_ID = 'test.ckan.net'
+LOCAL_DOMAIN_SUFFIX = '.local'
 
 MIXPANEL_GROUPS = ['0123', '4567', '89ab', 'cdef']
 
@@ -59,13 +71,35 @@ class JqlQueryExecutor(object):
         :return: a dict mapping the key to the values
         :rtype: dict
         """
-        nose_test = True if config.get('ckan.site_id') == 'test.ckan.net' else False
+        nose_test = True if config.get('ckan.site_id') == TEST_SITE_ID else False
         if nose_test:
             return {}
         else:
-            r = requests.post('https://mixpanel.com/api/2.0/jql', data=self.payload, auth=(CONFIG_API_SECRET, ''))
+            r = requests.post(MIXPANEL_JQL_URL, params={'project_id': CONFIG_PROJECT_ID}, data=self.payload,
+                              auth=(CONFIG_SA_USERNAME, CONFIG_SA_SECRET))
             r.raise_for_status()
             return transformer.transform(r)
+
+
+def validate_mixpanel_jql_config(app_config):
+    """
+    Makes sure the Mixpanel JQL settings are configured. Local instances (site url host ending in '.local')
+    and test runs are exempt.
+
+    :param app_config: the CKAN config
+    :type app_config: dict
+    :raises RuntimeError: if any of the required settings is empty
+    """
+    if app_config.get('ckan.site_id') == TEST_SITE_ID:
+        return
+    host = urlparse(app_config.get('ckan.site_url') or '').hostname or ''
+    if host.endswith(LOCAL_DOMAIN_SUFFIX):
+        return
+
+    missing = [key for key in (CONFIG_KEY_PROJECT_ID, CONFIG_KEY_SA_USERNAME, CONFIG_KEY_SA_SECRET)
+               if not app_config.get(key)]
+    if missing:
+        raise RuntimeError('Missing Mixpanel JQL configuration: {}'.format(', '.join(missing)))
 
 
 class JqlQueryExecutorForHoursSinceNow(JqlQueryExecutor):
