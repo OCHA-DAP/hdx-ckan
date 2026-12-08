@@ -161,7 +161,7 @@ openpyxl==3.1.5
     # via -r requirements.in
 packaging==24.1
     # via -r requirements.in
-passlib==1.7.4
+passlib==1.9.6
     # via -r requirements.in
 pbr==6.1.1
     # via stevedore
