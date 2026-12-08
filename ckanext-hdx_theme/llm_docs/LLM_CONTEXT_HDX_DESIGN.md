@@ -165,7 +165,7 @@ Example page-specific template (light search):
 - **Template**: `ckanext-hdx_theme/ckanext/hdx_theme/templates/search/search.html`
   - Extends `v2/page.html`. Uses `v2=true` gate to switch UI inside shared snippets.
   - Two-column layout: `hdx-v2-search-sidebar` (filter panel) + `hdx-v2-search-content` (results).
-  - Sysadmins: `generic_search` sets `SearchLogic(sysadmin_filters=True)` and includes private datasets; `v2/search-filters.html` adds a "Sysadmin filters" block (QA filters + Methodology checklists) after Advanced filters.
+  - Sysadmins: `generic_search` sets `SearchLogic(sysadmin_filters=True)`, which defaults to public datasets (Private is a QA filter); `v2/search-filters.html` adds a "Sysadmin filters" block (QA filters + Methodology checklists) after Advanced filters.
 - **Core assets**: `hdx_theme/v2-search-page-styles`, `hdx_theme/v2-search-page-scripts` (highlight.js + search-page.js). MiniSearch/feature-index libs auto-loaded via `v2-search-scripts` (preloaded by `v2-page-scripts`).
 
 #### Legacy desktop version
