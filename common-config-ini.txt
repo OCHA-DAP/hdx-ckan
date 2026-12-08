@@ -266,7 +266,10 @@ hdx.analytics.ga.token = UA-48221887-3
 # This should be overriden in your own prod.ini
 # hdx.analytics.enqueue_url = http://localhost:1234/api/send-analytics
 hdx.analytics.mixpanel.token = OVERWRITE_WITH_TOKEN_FROM_MP_PROJECT
-hdx.analytics.mixpanel.secret = OVERWRITE_WITH_SECRET_FROM_MP_PROJECT
+# Required for JQL queries outside local (*.local) instances; set them in your own prod.ini
+# hdx.analytics.mixpanel.project_id = OVERWRITE_WITH_MP_PROJECT_ID
+# hdx.analytics.mixpanel.service_account.username = OVERWRITE_WITH_MP_SERVICE_ACCOUNT_USERNAME
+# hdx.analytics.mixpanel.service_account.secret = OVERWRITE_WITH_MP_SERVICE_ACCOUNT_SECRET
 hdx.analytics.hours_for_results_in_cache = 12
 hdx.analytics.mixpanel.warning_threshold_seconds = 90
 
