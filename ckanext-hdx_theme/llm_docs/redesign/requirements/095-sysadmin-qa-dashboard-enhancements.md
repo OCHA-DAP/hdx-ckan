@@ -3,7 +3,7 @@
 **Scope:** QA tooling on two v2 pages. This is not a migration of the v1 QA dashboard.
 - Search: a sysadmin-only "Sysadmin filters" block on v2 `/dataset` with a "QA filters" dropdown and a "Methodology"
   dropdown. The QA list follows the Figma, including "HDX Connect" and "Datasets with Showcase", both backed by existing
-  search params. Sysadmin searches on `/dataset` include private datasets (D4).
+  search params. Sysadmin searches on `/dataset` default to public datasets; Private is a QA filter (D4).
 - Dataset page:
   - a public dataset-level "Under review" label;
   - a sysadmin-only dataset-level CTA that switches between "Put all resources under review" and "Make all resources
@@ -256,7 +256,7 @@ XL only. MD/SM follow D14.
 | Sysadmin filter block on `/dataset` | none | below Advanced filters, sysadmins only | D1, D2 |
 | QA filter list | v1 `/qa_dashboard` sidebar, 11 items, no Showcase or HDX Connect | Public datasets, Private datasets, HDX Connect, Datasets with Showcase, Under review, Broken links | D3, D5, D6 |
 | Methodology filter | v1 QA dashboard only | dropdown in the block | D1 |
-| Private datasets on `/dataset` | always excluded | included for sysadmins | D4 |
+| Private datasets on `/dataset` | always excluded | sysadmins: Public by default, Private via the QA filter | D4, D38, D39 |
 | Dataset "Under review" label | none | yellow + eye, first in the labels row, everyone, at least one resource under review | D11, D29 |
 | Dataset QA CTA | none | Put all… (eye-off) / Make all resources public (eye), sysadmins, drawer confirmation | D7, D8, D12, D28 |
 | Resource QA actions | none on v2 | QA actions menu (lock icon, item icons), sysadmins | D7, D9, D13, D36 |
@@ -341,9 +341,9 @@ There are no MD or SM exports. Same controls at every breakpoint (D14):
   without its `data-*` hooks. No v1 bundle is loaded or edited.
 - **Backend:** search only.
   - The `/dataset` view `generic_search` (`ckanext-hdx_package` `views/light_dataset.py`) gets a sysadmin branch.
-  - A sysadmin flag on `SearchLogic` adds only the private facet query and the broken-link, under-review and
-    methodology facet fields, and builds the D3 group itself; `QASearchLogic` stays untouched (D23). QA params skip the
-    batch collapse (D26).
+  - A sysadmin flag on `SearchLogic` adds only the capacity, broken-link, under-review and methodology facet fields,
+    and builds the D3 group itself; `QASearchLogic` stays untouched (D23). QA params other than Public skip the batch
+    collapse (D26). The capacity filter, default or explicit, is a tagged `fq_list` entry (D38).
   - No quarantine, auth or download action changes (D8, D10).
 
 ---
@@ -385,7 +385,7 @@ There are no MD or SM exports. Same controls at every breakpoint (D14):
 | Partial bulk failure | the loop stops at the first error and alerts (§5) |
 | Bulk on a dataset with many resources | N sequential requests, each a `package_revise` + reindex; measure on a large dataset |
 | `has_showcases` stale after showcase add/remove | v1 parity (094); the count catches up on reindex |
-| Private datasets surfacing in a sysadmin's normal `/dataset` results | intended behaviour change (D4) |
+| Private datasets surfacing in a sysadmin's normal `/dataset` results | only while Private is ticked; the default is the public view (D4, D38) |
 | `{!ex=batch}` tagging | new facet queries follow the existing `ex=batch` pattern so the batch collapse doesn't hide counts |
 | QA officers without sysadmin | no dataset-page controls (D7); `Manage QA` keeps its API-only use |
 | Org editors (`package_update`) keep URLs but not Download | unchanged |
@@ -402,7 +402,7 @@ There are no MD or SM exports. Same controls at every breakpoint (D14):
 | D1 | Where the QA filters live | v2 `/dataset` block (Figma; sysadmin-only facet cost) · v1 `/qa_dashboard` only (add two items, no Figma UI) · both (two lists to sync) | v2 `/dataset` block; `/qa_dashboard` untouched |
 | D2 | Sysadmin filters audience | sysadmins only · sysadmins + `Manage QA` | Sysadmins only |
 | D3 | QA list content | the Figma items only · the Figma items, then the remaining v1 QA items | Figma items only: Public datasets, Private datasets, HDX Connect, Datasets with Showcase, Under review, Broken links. New / Updated / Bulk / Non-bulk / QA Completed / Not Completed / Unconfirmed Sensitivity Classification stay on `/qa_dashboard` only |
-| D4 | Private datasets on `/dataset` | include for sysadmins (as `/qa_dashboard`) · public only, drop Private / Public items · include only while a QA filter is active | Include for sysadmins; sysadmins' default `/dataset` results include private datasets |
+| D4 | Private datasets on `/dataset` | include for sysadmins (as `/qa_dashboard`) · public only, drop Private / Public items · include only while a QA filter is active | Only while Private is ticked; sysadmins' default `/dataset` results match the public view (rows, order, batch prompts) |
 | D5 | QA item labels | Figma ("HDX Connect", "Datasets with Showcase") · existing titles ("Datasets on request (HDX Connect)", "Datasets with Showcases") | Figma wording in the QA list; the existing facet titles elsewhere unchanged |
 | D6 | "Datasets with Interactive Data" | facet.query on `extras_customviz__0__url` · new `has_customviz` Solr field + reindex · another meaning | Excluded: new filter implementations are out of scope |
 | D7 | Dataset-page QA audience | sysadmins + `Manage QA` (`check_access('hdx_mark_resource_in_quarantine')`) · sysadmins only | Sysadmins only (`h.check_access('sysadmin')`) |
@@ -421,10 +421,10 @@ There are no MD or SM exports. Same controls at every breakpoint (D14):
 | D20 | Gate in the cards | recompute in `resource_item_v2.html` · pass-through kwarg in `resources_list.html` | Recomputed per card in `resource_item_v2.html`; `resources_list.html` unchanged |
 | D21 | Download for review link | `dropdown-panel.html` passes `item.href` to `list-item.html` · navigate item (`data-nav-value`, same tab) | `href` pass-through: a real `<a>` with `target="_blank"`, like Download |
 | D22 | Public + Private both ticked | mutually exclusive · as is (v1) | Mutually exclusive: `search.js` sets `ext_private_datasets` instead of appending |
-| D23 | Search logic | shared builders moved up from `QASearchLogic` · run `QASearchLogic` on `/dataset` · duplicate in `SearchLogic` | A sysadmin flag on `SearchLogic` adds only the private facet query and the broken-link, under-review and methodology facet fields, and builds the D3 group with its own builders (the flag items share one true-count builder); `QASearchLogic` untouched |
+| D23 | Search logic | shared builders moved up from `QASearchLogic` · run `QASearchLogic` on `/dataset` · duplicate in `SearchLogic` | A sysadmin flag on `SearchLogic` adds only the capacity, broken-link, under-review and methodology facet fields, and builds the D3 group with its own builders (the flag items share one true-count builder); `QASearchLogic` untouched |
 | D24 | QA controls on deleted datasets | hide · show | Hidden; the label still shows |
 | D25 | QA JS location | extend `pages/dataset.js` · new `pages/dataset-qa.js` · new `v2/qa-actions.js` | Extends `pages/dataset.js` |
-| D26 | Batch collapse with QA filters | QA params skip it · keep it | `ext_private_datasets`, `ext_in_quarantine` and `ext_broken_link` skip the collapse like the featured params |
+| D26 | Batch collapse with QA filters | QA params skip it · keep it | `ext_private_datasets=1`, `ext_in_quarantine` and `ext_broken_link` skip the collapse like the featured params; Public keeps it (D40) |
 | D27 | Error feedback placement | drawer + section alert · one section alert · per card | Bulk: a hidden `c-alert` in the drawer, which stays open. Menu actions: one hidden `c-alert` at the top of Data and resources |
 | D28 | Header CTA icon (unnamed in the Figma) | `shield.svg` on both · `eye-off.svg` / `eye.svg` · none | `eye-off.svg` on "Put all resources under review", `eye.svg` on "Make all resources public" |
 | D29 | "Under review" position in the labels row | first · after Deleted · after COD+ | First, before Deleted |
@@ -436,6 +436,9 @@ There are no MD or SM exports. Same controls at every breakpoint (D14):
 | D35 | Sysadmin check in the card gate | `current_user` · `h.check_access('sysadmin')` per card (+1 user query per card for logged-in users) · kwarg via `resources_list.html` | `current_user.is_authenticated and current_user.sysadmin`, no query; `hdx_read.html` keeps `h.check_access('sysadmin')` |
 | D36 | QA menu item icons (16px, 8px gap per the Figma) | `eye-off.svg` / `lock.svg` on "Put under review" | `eye.svg` on "Make public", `download.svg` on "Download for review", `eye-off.svg` on "Put under review" (as the D28 header CTA) |
 | D37 | Item icon API in `list-item.html` | `icon` + `icon_src` · `icon_src` only | `icon` + `icon_src` (type `list` only) + `c-list-item--has-icon`, as `selection-item.html`; navigate items take an `icon_src` key |
+| D38 | Reaching Private when Public is the default | tag the default filter · include private only on `=1` (Private count 0, hidden by D33) · `=1` only + always show Private | Tag the filter: sysadmins keep `include_private`. After the collapse decision, `SearchLogic` adds `{!tag=private_datasets}+capacity:private` on `=1`, `+capacity:public` otherwise, and keeps `ext_private_datasets` out of the `package_search` extras, so the plugin adds no untagged filter. One `{!ex=batch,private_datasets}capacity` facet field counts both items, so Public and Private always show |
+| D39 | Default Public display | ticked like any filter · not ticked · ticked without pill or count | Ticked without pill or count: the QA trigger reads "Public datasets" in the normal style, with no Clear, since clearing changes nothing (`is_default` item flag) |
+| D40 | Explicit `ext_private_datasets=0` | keeps the collapse · skips it | Keeps the collapse and the batch prompts, as the default |
 
 ---
 
@@ -452,8 +455,8 @@ There are no MD or SM exports. Same controls at every breakpoint (D14):
 | `ckanext-hdx_theme/…/hdx-styles/…/v2/components/dropdown.less` | leading-icon svg size in the base `__trigger-icon` rule |
 | `ckanext-hdx_theme/…/hdx-styles/…/v2/pages/dataset.less` | spacing under the Data and resources alert (`hdx-v2-dataset-section__qa-error`) |
 | `ckanext-hdx_theme/…/fanstatic/v2/pages/dataset.js` | QA actions, bulk loop |
-| `ckanext-hdx_theme/…/templates/v2/search-filters.html` + search-page LESS | Sysadmin filters block |
-| `ckanext-hdx_theme/…/fanstatic/v2/pages/search.js`, `search/snippets/package_list.html` | QA params, single-value `ext_private_datasets`, pills, count |
-| `ckanext-hdx_search/…/controller_logic/search_logic.py`, `ckanext-hdx_package/…/views/light_dataset.py` | sysadmin QA facets and D3 group, private datasets for sysadmins, QA params skip the batch collapse |
+| `ckanext-hdx_theme/…/templates/v2/search-filters.html` + search-page LESS | Sysadmin filters block; default Public not counted (D39) |
+| `ckanext-hdx_theme/…/fanstatic/v2/pages/search.js`, `search/snippets/package_list.html` | QA params, single-value `ext_private_datasets`, pills, count; default Public skipped (D39) |
+| `ckanext-hdx_search/…/controller_logic/search_logic.py`, `ckanext-hdx_package/…/views/light_dataset.py` | sysadmin QA facets and D3 group, `include_private` + tagged capacity filter for sysadmins, QA params other than Public skip the batch collapse |
 | `ckanext-hdx_theme/…/templates/v2/components.html` | demo entries for visual changes only: `--link` dropdown with a leading icon and item icons, resource card with a `caller()` QA menu, List Item with a leading icon (`c-page-header` has no demo) |
-| `ckanext-hdx_package/…/tests/test_pages/test_dataset.py`, `ckanext-hdx_search/…/tests/test_qa_controller.py` | QA controls / Sysadmin filters for sysadmins only; label for everyone; private datasets for sysadmins only |
+| `ckanext-hdx_package/…/tests/test_pages/test_dataset.py`, `ckanext-hdx_search/…/tests/test_qa_controller.py`, `…/test_batch.py` | QA controls / Sysadmin filters for sysadmins only; label for everyone; private datasets for sysadmins only, under Private (Public still listed); no pill or Clear for the default Public; batch prompt for sysadmins |

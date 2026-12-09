@@ -69,6 +69,11 @@ DATA_COVERAGE_CONSTANTS = [
         "organization": "World Food Programme (WFP)",
         "link": "https://data.humdata.org/dataset/global-market-monitor"
     },
+    {
+        "title": "Seasonal rainfall forecast",
+        "organization": "European Centre for Medium-Range Weather Forecasts (ECMWF)",
+        "link": "https://data.humdata.org/dataset/ecmwf-anomalous-precipitation"
+    },
 ]
 
 PARTNERS_CONSTANTS = [
@@ -78,6 +83,7 @@ PARTNERS_CONSTANTS = [
     ('ipc', 'IPC'),
     ('idmc', 'IDMC'),
     ('wfp', 'WFP'),
+    ('ecmwf', 'ECMWF'),
 ]
 
 SIGNAL_CARD_INDICATOR_CATEGORIES = {

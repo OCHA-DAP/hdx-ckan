@@ -121,10 +121,10 @@ SECTIONS_CONSTANTS = [
 | 1 | Page Header / Hero | — | Redesigned; `c-page-header` + CTA button param |
 | 2 | Featured Signal Cards | — | **New in v2** — 3 static dummy cards |
 | 3 | Signup Form | `#signup` | Preserved (Mailchimp form, font: Roboto only) |
-| 4 | Data Coverage | `#data-coverage` | Redesigned (static grid, same 6 items) |
+| 4 | Data Coverage | `#data-coverage` | Redesigned (static grid) |
 | 5 | Resources | `#resources` | Redesigned (4× `c-content-card`, same 4 cards) |
 | 6 | FAQ | `#faq` | Redesigned (`c-accordion`, same FAQ data) |
-| 7 | Partners | `#partners` | Redesigned (inline logo grid, same 6 logos) |
+| 7 | Partners | `#partners` | Redesigned (inline logo grid) |
 
 ### XL Layout (`signals-xl.html`)
 
@@ -154,7 +154,7 @@ SECTIONS_CONSTANTS = [
     [c-divider]
     [data-coverage]
       section heading "Data Coverage"
-      CSS Grid 3-col (6 static items from DATA_COVERAGE_CONSTANTS)
+      CSS Grid 3-col (static items from DATA_COVERAGE_CONSTANTS)
         Each item: title + organization description + "Learn more" link (no chevron icon)
     [c-divider]
     [resources]
@@ -167,7 +167,7 @@ SECTIONS_CONSTANTS = [
     [c-divider]
     [partners]
       section heading (CONST.PARTNERS_SECTION_TITLE)
-      logo grid (3 per row, 6 logos = 2 rows of 3)
+      logo grid (3 per row)
 [footer]
 ```
 
@@ -177,7 +177,7 @@ SECTIONS_CONSTANTS = [
 - Page header: same flex structure, narrower container (`49.5rem`)
 - Featured signal cards: carousel (1 card visible, swipe/arrows)
 - All other sections: full-width single-column
-- Logo grid: 3 per row (same as XL — 6 logos fit in 2 rows)
+- Logo grid: 3 per row (same as XL)
 
 ### SM Layout (`signals-sm.html`)
 
@@ -197,7 +197,7 @@ SECTIONS_CONSTANTS = [
 | Featured signal cards | 3-col flex row | Carousel | Carousel (`sm` card size) |
 | Data coverage grid | 3-col | 3-col | 2-col |
 | Resources grid | 2-col | 2-col | 2-col |
-| Partner logos | 3-col (6 logos, 2 rows) | 3-col | 3-col |
+| Partner logos | 3-col | 3-col | 3-col |
 | Container padding | 3rem sides | 3rem sides | 1rem sides |
 
 ### Colors (from Figma / Figma tokens → v2 tokens)
@@ -227,10 +227,10 @@ SECTIONS_CONSTANTS = [
 | Featured signal cards | **New** `c-signal-card` | Unique structure (chart placeholder, type tag, 2 actions); see Section 4 |
 | Signal cards carousel | **Refactor** `highlights-carousel.js` | Extract shared `carousel.js` module; see Section 5 |
 | Signup form | **Preserve** inline | Full Mailchimp form kept as-is; only add Roboto font override |
-| Data coverage | **Inline grid** | 6 static items; custom CSS grid in page LESS; reuse `c-text-link` for "Learn more"; no chevron icon |
+| Data coverage | **Inline grid** | Static items; custom CSS grid in page LESS; reuse `c-text-link` for "Learn more"; no chevron icon |
 | Resources cards | **Reuse** `c-content-card` | 4 cards match HAPI's "Be Inspired" pattern exactly |
 | FAQ | **Reuse** `c-accordion` | Same CSS-only pattern as HAPI; first item open |
-| Partner logos | **Inline grid** | 6 static logos; signals-specific CSS (same pattern as HAPI partner grid) |
+| Partner logos | **Inline grid** | Static logos; signals-specific CSS (same pattern as HAPI partner grid) |
 | Section dividers | **Reuse** `c-divider` | Between every major section |
 | Section headings | Direct token | `.hdx-v2-signals-section-heading` class; `.hdx-section-title()` + spacing |
 
@@ -719,7 +719,7 @@ Same `max-width`/`max-height` approach as HAPI:
 }
 ```
 
-6 logos in a 3×2 grid at all breakpoints.
+Logos in a 3-column grid at all breakpoints.
 
 ---
 
@@ -838,7 +838,7 @@ v2-signals-landing-page-scripts:
 | **Signal card type tag reuses `c-label`** | Verify `color='light'` variant of `c-label` matches Figma's neutral gray tag background |
 | **Analytics breakage** ❗ | All `data-module="hdx_click_stopper"` attrs preserved from v1; map event names explicitly in Section 1 |
 | **Mailchimp form + v2 font injection** | v2 page layout adds `font-family: Roboto` globally — verify this reaches the form inputs without `!important` conflicts from Bootstrap classes |
-| **Partner logos: 6 logos, 3 per row** | 6 logos = exactly 2 even rows of 3, no orphan issue (unlike HAPI's 10 logos with 5 per row) |
+| **Partner logos: 3 per row** | An incomplete last row stays left-aligned (accepted, no CSS change) |
 | **`c-page-header` extension side effects** | Adding `cta_label`/`cta_href` params is conditional — all existing pages pass neither, so no regression |
 | **Signal card image** | `image_src` comes from the live CSV feed, validated through a `_safe_img_src` scheme check with `''` fallback — no placeholder service involved |
 
@@ -859,8 +859,7 @@ v2-signals-landing-page-scripts:
 
 5. **Signals Map** — Removed. Map access remains via the Resources section's "Signals Map" card.
 
-6. **Partner logos images** — All 6 PNGs confirmed: `acaps`, `european_comission`, `acled`,
-   `ipc`, `idmc`, `wfp` exist in `hdx-styles/src/common/images/landing_pages/partners/`.
+6. **Partner logos images** — PNGs live in `hdx-styles/src/common/images/landing_pages/partners/`.
    Reference via `h.url_for_static('images/landing_pages/partners/' ~ slug ~ '.png')`.
 
 7. **Resources section description** — Show `RESOURCES_SECTION_DESCRIPTION` above the 4 cards

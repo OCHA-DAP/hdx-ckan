@@ -150,7 +150,7 @@
     </span>
     {% for filter in sysadmin_defs %}
       {% set items = facet_list.get(filter.key, {}).get('items', []) %}
-      {% set selected_count = items | selectattr('selected') | list | length %}
+      {% set selected_count = items | selectattr('selected') | rejectattr('is_default') | list | length %}
       {% set selected_names = items | selectattr('selected') | map(attribute='display_name') | list %}
       {% set trigger_text = selected_names | join(', ') if selected_names else filter.placeholder %}
 

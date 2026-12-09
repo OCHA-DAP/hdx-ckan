@@ -4,6 +4,7 @@ import six
 
 import ckan.model as model
 import ckan.plugins.toolkit as tk
+import ckan.tests.factories as factories
 import ckanext.hdx_theme.helpers.helpers as h
 import ckanext.hdx_theme.tests.hdx_test_with_inds_and_orgs as hdx_test_with_inds_and_orgs
 
@@ -33,6 +34,11 @@ class TestBatchResults(hdx_test_with_inds_and_orgs.HDXWithIndsAndOrgsTest):
         url = h.url_for('hdx_dataset.search')
         result = self.app.get(url)
         assert 'Show 2 other recently updated datasets from' in result.body
+
+        token = factories.APIToken(user='testsysadmin', expires_in=2, unit=60 * 60)['token']
+        for sysadmin_url in (url, url + '?ext_private_datasets=0'):
+            result = self.app.get(sysadmin_url, headers={'Authorization': token})
+            assert 'Show 2 other recently updated datasets from' in result.body
 
         url_mobile = h.url_for('hdx_light_search.search')
 
