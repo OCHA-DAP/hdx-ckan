@@ -336,14 +336,14 @@ There are no MD or SM exports. Same controls at every breakpoint (D14):
   - `v2/search-filters.html` gets the block after Advanced filters, rendered only when the search logic returned the
     QA groups. The view decides; the template does not re-check sysadmin.
   - The QA dropdown uses the same `data-filter-checkbox` / `data-facet` / `name` contract, so `search.js` needs only
-    the new params in its lists; Public and Private stay mutually exclusive through their counts (D22).
+    the new params in its lists, and sets `ext_private_datasets` instead of appending it (D22).
 - **JS.** The QA code extends `fanstatic/v2/pages/dataset.js`, already in `v2-dataset-page-scripts` (D25). It is inert
   without its `data-*` hooks. No v1 bundle is loaded or edited.
 - **Backend:** search only.
   - The `/dataset` view `generic_search` (`ckanext-hdx_package` `views/light_dataset.py`) gets a sysadmin branch.
-  - A sysadmin flag on `SearchLogic` adds only the private facet query and the broken-link, under-review and
-    methodology facet fields, and builds the D3 group itself; `QASearchLogic` stays untouched (D23). QA params other
-    than Public skip the batch collapse (D26). The default Public filter is a tagged `fq_list` entry (D38).
+  - A sysadmin flag on `SearchLogic` adds only the capacity, broken-link, under-review and methodology facet fields,
+    and builds the D3 group itself; `QASearchLogic` stays untouched (D23). QA params other than Public skip the batch
+    collapse (D26). The capacity filter, default or explicit, is a tagged `fq_list` entry (D38).
   - No quarantine, auth or download action changes (D8, D10).
 
 ---
@@ -420,8 +420,8 @@ There are no MD or SM exports. Same controls at every breakpoint (D14):
 | D19 | QA menu slot in `resource-card.html` | `caller()` slot · menu-items param | `caller()` slot at the start of `.c-resource-card__actions`, rendered only when non-empty (as c-dataset-card) |
 | D20 | Gate in the cards | recompute in `resource_item_v2.html` · pass-through kwarg in `resources_list.html` | Recomputed per card in `resource_item_v2.html`; `resources_list.html` unchanged |
 | D21 | Download for review link | `dropdown-panel.html` passes `item.href` to `list-item.html` · navigate item (`data-nav-value`, same tab) | `href` pass-through: a real `<a>` with `target="_blank"`, like Download |
-| D22 | Public + Private both ticked | mutually exclusive · as is (v1) | Mutually exclusive: once one is ticked, the other has count 0 and is hidden (D33); both show only on the default, which has no param (D38) |
-| D23 | Search logic | shared builders moved up from `QASearchLogic` · run `QASearchLogic` on `/dataset` · duplicate in `SearchLogic` | A sysadmin flag on `SearchLogic` adds only the private facet query and the broken-link, under-review and methodology facet fields, and builds the D3 group with its own builders (the flag items share one true-count builder); `QASearchLogic` untouched |
+| D22 | Public + Private both ticked | mutually exclusive · as is (v1) | Mutually exclusive: `search.js` sets `ext_private_datasets` instead of appending |
+| D23 | Search logic | shared builders moved up from `QASearchLogic` · run `QASearchLogic` on `/dataset` · duplicate in `SearchLogic` | A sysadmin flag on `SearchLogic` adds only the capacity, broken-link, under-review and methodology facet fields, and builds the D3 group with its own builders (the flag items share one true-count builder); `QASearchLogic` untouched |
 | D24 | QA controls on deleted datasets | hide · show | Hidden; the label still shows |
 | D25 | QA JS location | extend `pages/dataset.js` · new `pages/dataset-qa.js` · new `v2/qa-actions.js` | Extends `pages/dataset.js` |
 | D26 | Batch collapse with QA filters | QA params skip it · keep it | `ext_private_datasets=1`, `ext_in_quarantine` and `ext_broken_link` skip the collapse like the featured params; Public keeps it (D40) |
@@ -436,9 +436,9 @@ There are no MD or SM exports. Same controls at every breakpoint (D14):
 | D35 | Sysadmin check in the card gate | `current_user` · `h.check_access('sysadmin')` per card (+1 user query per card for logged-in users) · kwarg via `resources_list.html` | `current_user.is_authenticated and current_user.sysadmin`, no query; `hdx_read.html` keeps `h.check_access('sysadmin')` |
 | D36 | QA menu item icons (16px, 8px gap per the Figma) | `eye-off.svg` / `lock.svg` on "Put under review" | `eye.svg` on "Make public", `download.svg` on "Download for review", `eye-off.svg` on "Put under review" (as the D28 header CTA) |
 | D37 | Item icon API in `list-item.html` | `icon` + `icon_src` · `icon_src` only | `icon` + `icon_src` (type `list` only) + `c-list-item--has-icon`, as `selection-item.html`; navigate items take an `icon_src` key |
-| D38 | Reaching Private when Public is the default | tag the default filter · include private only on `=1` (Private count 0, hidden by D33) · `=1` only + always show Private | Tag the default: sysadmins keep `include_private`; unless `ext_private_datasets=1`, `SearchLogic` adds `{!tag=private_datasets}+capacity:public` after the collapse decision, and the Private facet query excludes that tag |
+| D38 | Reaching Private when Public is the default | tag the default filter · include private only on `=1` (Private count 0, hidden by D33) · `=1` only + always show Private | Tag the filter: sysadmins keep `include_private`. After the collapse decision, `SearchLogic` adds `{!tag=private_datasets}+capacity:private` on `=1`, `+capacity:public` otherwise, and keeps `ext_private_datasets` out of the `package_search` extras, so the plugin adds no untagged filter. One `{!ex=batch,private_datasets}capacity` facet field counts both items, so Public and Private always show |
 | D39 | Default Public display | ticked like any filter · not ticked · ticked without pill or count | Ticked without pill or count: the QA trigger reads "Public datasets" in the normal style, with no Clear, since clearing changes nothing (`is_default` item flag) |
-| D40 | Explicit `ext_private_datasets=0` | keeps the collapse · skips it | Keeps the collapse and the batch prompts, as the default; `=0` still hides Private (untagged plugin filter) |
+| D40 | Explicit `ext_private_datasets=0` | keeps the collapse · skips it | Keeps the collapse and the batch prompts, as the default |
 
 ---
 
@@ -456,7 +456,7 @@ There are no MD or SM exports. Same controls at every breakpoint (D14):
 | `ckanext-hdx_theme/…/hdx-styles/…/v2/pages/dataset.less` | spacing under the Data and resources alert (`hdx-v2-dataset-section__qa-error`) |
 | `ckanext-hdx_theme/…/fanstatic/v2/pages/dataset.js` | QA actions, bulk loop |
 | `ckanext-hdx_theme/…/templates/v2/search-filters.html` + search-page LESS | Sysadmin filters block; default Public not counted (D39) |
-| `ckanext-hdx_theme/…/fanstatic/v2/pages/search.js`, `search/snippets/package_list.html` | QA params, pills, count; default Public skipped (D39) |
-| `ckanext-hdx_search/…/controller_logic/search_logic.py`, `ckanext-hdx_package/…/views/light_dataset.py` | sysadmin QA facets and D3 group, `include_private` + tagged default Public filter for sysadmins, QA params other than Public skip the batch collapse |
+| `ckanext-hdx_theme/…/fanstatic/v2/pages/search.js`, `search/snippets/package_list.html` | QA params, single-value `ext_private_datasets`, pills, count; default Public skipped (D39) |
+| `ckanext-hdx_search/…/controller_logic/search_logic.py`, `ckanext-hdx_package/…/views/light_dataset.py` | sysadmin QA facets and D3 group, `include_private` + tagged capacity filter for sysadmins, QA params other than Public skip the batch collapse |
 | `ckanext-hdx_theme/…/templates/v2/components.html` | demo entries for visual changes only: `--link` dropdown with a leading icon and item icons, resource card with a `caller()` QA menu, List Item with a leading icon (`c-page-header` has no demo) |
-| `ckanext-hdx_package/…/tests/test_pages/test_dataset.py`, `ckanext-hdx_search/…/tests/test_qa_controller.py`, `…/test_batch.py` | QA controls / Sysadmin filters for sysadmins only; label for everyone; private datasets for sysadmins only, under Private; no pill or Clear for the default Public; batch prompt for sysadmins |
+| `ckanext-hdx_package/…/tests/test_pages/test_dataset.py`, `ckanext-hdx_search/…/tests/test_qa_controller.py`, `…/test_batch.py` | QA controls / Sysadmin filters for sysadmins only; label for everyone; private datasets for sysadmins only, under Private (Public still listed); no pill or Clear for the default Public; batch prompt for sysadmins |
