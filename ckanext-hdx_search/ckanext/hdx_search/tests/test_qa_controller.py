@@ -87,5 +87,6 @@ class TestHDXSearch(hdx_test_with_inds_and_orgs.HDXWithIndsAndOrgsTest):
 
         body = self._get_url(url + '?ext_private_datasets=1', token).body
         assert '/dataset/test_private_dataset_1"' in body
+        assert 'Public datasets' in body
         assert '/dataset/test_dataset_1"' not in body
         assert 'data-action="remove-pill" data-facet="ext_private_datasets" data-value="1"' in body

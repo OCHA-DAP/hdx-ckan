@@ -223,8 +223,11 @@ class SearchLogic(object):
             fq_list.append(self._create_filter_query(
                 ARCHIVED_DATASETS_FACET_NAME, '-extras_archived:"true"' if hide_archived else 'extras_archived:"true"'))
 
-            if self.sysadmin_filters and search_extras.get(PRIVATE_DATASETS_PARAM) != '1':
-                fq_list.append(self._create_filter_query(PRIVATE_DATASETS_FACET_NAME, '+capacity:public'))
+            solr_extras = search_extras
+            if self.sysadmin_filters:
+                capacity = 'private' if search_extras.get(PRIVATE_DATASETS_PARAM) == '1' else 'public'
+                fq_list.append(self._create_filter_query(PRIVATE_DATASETS_FACET_NAME, '+capacity:' + capacity))
+                solr_extras = {k: v for k, v in search_extras.items() if k != PRIVATE_DATASETS_PARAM}
 
             try:
                 limit = 1 if self._is_facet_only_request() else int(request.args.get('ext_page_size', num_of_items))
@@ -251,7 +254,7 @@ class SearchLogic(object):
             facets = self._generate_facet_name_to_title_map(package_type)
             #adding site_id to facets to facilitate totals counts in case of batch/collapse
             facet_keys = ['{!ex=batch}site_id'] + list(facets)
-            self._performing_search(q, fq, facet_keys, limit, page, sort_by, search_extras,
+            self._performing_search(q, fq, facet_keys, limit, page, sort_by, solr_extras,
                                     self._get_pager_function(package_type), context,
                                     fq_list=fq_list, expand=solr_expand)
 
@@ -394,8 +397,7 @@ class SearchLogic(object):
     def _add_additional_faceting_queries(self, search_data_dict):
         # to be overridden in sub classes that need to add more complex faceting queries
         if self.sysadmin_filters:
-            search_data_dict['facet.query'].append(
-                '{{!key={0} ex=batch,{0}}} capacity:private'.format(PRIVATE_DATASETS_FACET_NAME))
+            search_data_dict['facet.field'].append('{{!ex=batch,{}}}capacity'.format(PRIVATE_DATASETS_FACET_NAME))
             search_data_dict['facet.field'].append('{!ex=methodology,batch}methodology')
             search_data_dict['facet.field'].append('{!ex=batch}res_extras_broken_link')
             search_data_dict['facet.field'].append('{!ex=batch}res_extras_in_quarantine')
@@ -796,18 +798,17 @@ class SearchLogic(object):
             title_translations['{!ex=methodology,batch}methodology'] = _('Methodology')
 
     def __process_private_dataset_facet(self, existing_facets, qa_only_item_list, search_extras):
-        private_facet_item = self._add_facet_query_item_to_list([], PRIVATE_DATASETS_FACET_NAME,
-                                                                _('Private datasets'), existing_facets, search_extras)
+        capacity_items = existing_facets.get('capacity', {}).get('items', [])
 
+        non_private_facet_item_count = self._get_facet_item_count_from_list(capacity_items, 'public')
         non_private_facet_item_selected = search_extras.get(PRIVATE_DATASETS_PARAM) != '1'
-        non_private_facet_item_count = self.template_data.batch_total_items if non_private_facet_item_selected else 0
         non_private_facet_item = self._create_facet_item(PRIVATE_DATASETS_FACET_NAME, _('Public datasets'),
                                                          non_private_facet_item_count,
                                                          force_selected=non_private_facet_item_selected, value='0')
-        non_private_facet_item['is_default'] = PRIVATE_DATASETS_PARAM not in search_extras
+        non_private_facet_item['is_default'] = search_extras.get(PRIVATE_DATASETS_PARAM) not in ('0', '1')
         qa_only_item_list.append(non_private_facet_item)
-        if private_facet_item:
-            qa_only_item_list.append(private_facet_item)
+        self._add_facet_item_to_list(qa_only_item_list, PRIVATE_DATASETS_FACET_NAME, _('Private datasets'),
+                                     self._get_facet_item_count_from_list(capacity_items, 'private'), search_extras)
 
     def __process_true_count_facet(self, existing_facets, solr_field, item_name, display_name, search_extras,
                                    qa_only_item_list):

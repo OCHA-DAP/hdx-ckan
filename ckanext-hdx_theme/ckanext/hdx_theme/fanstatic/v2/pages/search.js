@@ -10,6 +10,8 @@
     'ext_in_quarantine', 'ext_broken_link'
   ];
 
+  var SINGLE_VALUE_PARAMS = ['ext_private_datasets'];
+
   // vocab_Topics is included here too (as well as in FILTER_PARAMS) because
   // nested HPC advanced-filter items share the vocab_Topics facet key.
   var ADVANCED_FILTER_PARAMS = [
@@ -28,7 +30,9 @@
     var values = url.searchParams.getAll(facet);
 
     if (checked) {
-      if (values.indexOf(value) === -1) {
+      if (SINGLE_VALUE_PARAMS.indexOf(facet) !== -1) {
+        url.searchParams.set(facet, value);
+      } else if (values.indexOf(value) === -1) {
         url.searchParams.append(facet, value);
       }
     } else {
