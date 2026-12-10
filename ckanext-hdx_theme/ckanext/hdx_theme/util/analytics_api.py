@@ -7,6 +7,13 @@ from ckanext.hdx_theme.util.analytics import AbstractAnalyticsSender
 
 log = logging.getLogger(__name__)
 
+# HDX-11798: "robot api call" events are temporarily NOT sent to Mixpanel, they are logged instead.
+# Set to True to send them to Mixpanel again.
+SEND_API_CALLS_TO_MIXPANEL = False
+
+# Prefix of the log record fields holding the event properties (separate fields in the JSON log)
+LOG_FIELD_PREFIX = 'analytics_'
+
 
 def send_api_analytics():
     api_tracking_enabled = config.get('hdx.analytics.track_api')
@@ -15,11 +22,18 @@ def send_api_analytics():
         if APICallAnalyticsSender._should_send_analytics_event(environ):
             action_name = APICallAnalyticsSender._get_api_action(environ)
             if action_name:
-                _send_to_queue(action_name)
+                if SEND_API_CALLS_TO_MIXPANEL:
+                    _send_to_queue(action_name)
+                else:
+                    _log_event(action_name)
 
 
 def _send_to_queue(action_name):
     APICallAnalyticsSender(action_name).send_to_queue()
+
+
+def _log_event(action_name):
+    APICallAnalyticsSender(action_name).log_event()
 
 
 class APICallAnalyticsSender(AbstractAnalyticsSender):
@@ -38,6 +52,27 @@ class APICallAnalyticsSender(AbstractAnalyticsSender):
                 'ea': action_name,  # event action
             }
         }
+
+    def log_event(self):
+        '''
+        Logs the event instead of sending it. The properties that would have been sent to Mixpanel
+        are flattened into separate, prefixed log record fields (without the mixpanel token).
+        '''
+        try:
+            self._populate_defaults()
+            log.info(self.analytics_dict['event_name'], extra=self._get_log_fields())
+        except Exception as e:
+            log.error('Could not log the API call analytics event: %r', e)
+
+    def _get_log_fields(self):
+        fields = {
+            LOG_FIELD_PREFIX + 'event_name': self.analytics_dict.get('event_name'),
+            LOG_FIELD_PREFIX + 'distinct_id': self.analytics_dict.get('mixpanel_tracking_id'),
+        }
+        for key, value in self.analytics_dict.get('mixpanel_meta', {}).items():
+            # 'action name' -> 'analytics_action_name', '$browser' -> 'analytics_browser'
+            fields[LOG_FIELD_PREFIX + key.lstrip('$').replace(' ', '_')] = value
+        return fields
 
     @staticmethod
     def _should_send_analytics_event(environ):
