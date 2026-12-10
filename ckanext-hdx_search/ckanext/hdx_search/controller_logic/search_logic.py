@@ -136,7 +136,8 @@ class SearchLogic(object):
                 default_sort_by=DEFAULT_SORTING, num_of_items=DEFAULT_NUMBER_OF_ITEMS_PER_PAGE,
                 ignore_capacity_check=False, use_solr_collapse=False, hide_archived=True):
 
-        from ckan.lib.search import SearchError
+        from ckan.lib.search import SearchError, SearchQueryError
+        from ckanext.hdx_search.helpers.solr_local_params import UnsupportedSearchParamError
 
         # unicode format (decoded from utf8)
         q = self.template_data.q = request.args.get('q', u'')
@@ -169,6 +170,7 @@ class SearchLogic(object):
         self.template_data.other_links = {'current_page_url': self._current_url()}
 
         search_extras = {}
+        pager_url = self._get_pager_function(package_type)
         try:
             self.template_data.fields = []
             # c.fields_grouped will contain a dict of params containing
@@ -255,15 +257,20 @@ class SearchLogic(object):
             #adding site_id to facets to facilitate totals counts in case of batch/collapse
             facet_keys = ['{!ex=batch}site_id'] + list(facets)
             self._performing_search(q, fq, facet_keys, limit, page, sort_by, solr_extras,
-                                    self._get_pager_function(package_type), context,
+                                    pager_url, context,
                                     fq_list=fq_list, expand=solr_expand)
 
         except SearchError as se:
-            log.error('Dataset search error: %r', se.args)
+            if isinstance(se, (SearchQueryError, UnsupportedSearchParamError)):
+                # caused by the request (the page is crawled by bots), not by Solr
+                log.warning('Dataset search rejected: %r', se.args)
+            else:
+                log.error('Dataset search error: %r', se.args)
             facets = {}
             self.template_data.query_error = True
             self.template_data.search_facets = {}
-            self.template_data.page = h.Page(collection=[])
+            # the search templates build the pagination links from the pager url
+            self.template_data.page = h.Page(collection=[], url=pager_url)
         self.template_data.search_facets_limits = {}
         for facet in self.template_data.search_facets.keys():
             limit = 1000
