@@ -63,7 +63,7 @@ jobs:
             plugins: [ hdx_service_checker, ytp_request, hdx_dataviz, hdx_pages, hdx_smtp_assumerole ]
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
       - name: Building CKAN docker image
         run: docker compose build ckan
       - name: Spinning up docker compose stack
@@ -146,7 +146,7 @@ jobs:
     needs: tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       - name: Close the Coveralls parallel build
