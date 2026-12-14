@@ -15,9 +15,11 @@ import ckanext.hdx_org_group.views.organization as org
 import ckanext.hdx_theme.helpers.custom_validator as custom_validator
 from ckan.types import Schema
 from ckanext.hdx_org_group.helpers.analytics import OrganizationCreateAnalyticsSender
+from ckanext.hdx_theme.util.schema import fix_show_schema_extras_id
 # from ckan.logic.schema import default_create_group_schema
 
 log = logging.getLogger(__name__)
+
 
 @tk.blanket.config_declarations
 class HDXOrgGroupPlugin(plugins.SingletonPlugin, lib_plugins.DefaultOrganizationForm):
@@ -186,7 +188,9 @@ class HDXOrgGroupPlugin(plugins.SingletonPlugin, lib_plugins.DefaultOrganization
 
             }
             schema.update(new_org_schema)
-            return schema
+            # our show schemas are built from update_group_schema(), so they keep
+            # core's default_extras_schema() and need this fix
+            return fix_show_schema_extras_id(schema)
         except TypeError as e:
             log.warning('Exception in db_to_form_schema: {}'.format(str(e)))
 
@@ -311,7 +315,8 @@ class HDXGroupPlugin(plugins.SingletonPlugin, lib_plugins.DefaultGroupForm):
             'state': [],
 
         })
-        return schema
+        # built from update_group_schema(), see fix_show_schema_extras_id
+        return fix_show_schema_extras_id(schema)
 
 
     # IGroupForm
