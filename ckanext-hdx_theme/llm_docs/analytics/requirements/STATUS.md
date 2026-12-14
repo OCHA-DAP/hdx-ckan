@@ -7,4 +7,5 @@ configuration) and the stats they feed.
 
 | #   | File                                                  | Status  | Notes |
 |-----|-------------------------------------------------------|---------|-------|
-| 001 | [mixpanel-jql-query-api](001-mixpanel-jql-query-api.md) | in_progress | HDX-11790 |
+| 001 | [mixpanel-jql-query-api](001-mixpanel-jql-query-api.md) | implemented | HDX-11790 |
+| 002 | [robot-api-call-log-only](002-robot-api-call-log-only.md) | in_progress | HDX-11798 |
