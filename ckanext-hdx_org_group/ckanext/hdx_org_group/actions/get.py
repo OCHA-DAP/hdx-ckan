@@ -14,7 +14,6 @@ import ckanext.hdx_org_group.dao.indicator_access as indicator_access
 import ckanext.hdx_org_group.dao.widget_data_service as widget_data_service
 import ckanext.hdx_org_group.helpers.country_helper as country_helper
 from ckan.common import c
-from ckanext.hdx_theme.helpers.caching import cached_make_rest_api_request as cached_make_rest_api_request
 
 _validate = ckan.lib.navl.dictization_functions.validate
 
@@ -272,18 +271,6 @@ def get_group(id):
 #
 #     return org_helper.hdx_capturejs(config['ckan.site_url'] + helpers.url_for('organization_read', id=cfg['org_name']),
 #                                     file_path, cfg['screen_cap_asset_selector'])
-
-
-@side_effect_free
-def hdx_get_locations_info_from_rw(context, data_dict):
-    try:
-        url = data_dict.get('rw_url')
-        if url:
-            return cached_make_rest_api_request(url)
-        return None
-    except:
-        log.error('RW file was not found or can not be accessed')
-        return None
 
 
 @side_effect_free

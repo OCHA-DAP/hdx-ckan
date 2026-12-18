@@ -1,7 +1,6 @@
 import logging
 from functools import wraps
 
-import requests
 import time
 # import datetime
 # import dateutil.parser
@@ -135,23 +134,6 @@ class HDXRedisInvalidationStrategy(RegionInvalidationStrategy):
 if dogpile_config_filter == 'cache.redis.':
     dogpile_requests_region.region_invalidator = HDXRedisInvalidationStrategy(dogpile_requests_region)
 
-
-@dogpile_requests_region.cache_on_arguments()
-def cached_make_rest_api_request(url):
-    '''
-    Makes a GET response and expect a JSON response
-    :param url:
-    :type url: str
-    :return: json transformed into a dict
-    :rtype: dict
-    '''
-    log.info('Requesting indicators:' + url)
-
-    response = requests.get(url)
-
-    response.raise_for_status()
-
-    return response.json()
 
 def cache_only_if_truthy_wrapper(region: CacheRegion, *args, **kwargs):
     # Custom key generator wrapper to enforce the same namespace
