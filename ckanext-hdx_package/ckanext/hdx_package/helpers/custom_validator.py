@@ -386,7 +386,7 @@ def hdx_resource_keep_prev_value_if_exist_unless_allow_sdd_report(key: FlattenKe
     The exception is if the user is allowed to update the SDD report, then the new value is used.
     """
 
-    allowed_to_change = hdx_manage_resource_sdd_report(context, {})
+    allowed_to_change = hdx_manage_resource_sdd_report(context, {}, allow_context_flags=False)
 
     _restore_previous_value_if_unauthorized(key, data, allowed_to_change, context)
 

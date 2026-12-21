@@ -1,3 +1,5 @@
+from typing import Dict
+
 import mock
 import pytest
 from mock.mock import MagicMock
@@ -10,6 +12,7 @@ import ckanext.hdx_users.helpers.tokens as tokens
 import ckanext.hdx_users.model as umodel
 
 from ckan.tests.helpers import CKANTestApp
+from ckanext.hdx_theme.tests.hdx_test_util import post_with_csrf
 from ckanext.hdx_users.helpers.reset_password import make_key
 
 from ckanext.hdx_users.tests.test_onboarding_v2.helper import (
@@ -23,6 +26,16 @@ from ckanext.hdx_users.tests.test_onboarding_v2.helper import (
 _get_action = tk.get_action
 h = tk.h
 
+GUEST_EMAIL = 'guest@test.ttt'
+NEW_USER_EMAIL = 'new_user@test.ttt'
+CHANGED_EMAIL = 'changed@test.ttt'
+ABOUT_TEXT = 'Text sent with the signup form'
+
+
+@pytest.fixture(autouse=True)
+def close_db_session():
+    yield
+    model.Session.remove()
 
 
 @pytest.mark.usefixtures('hdx_clean_db', 'clean_index', 'with_request_context')
@@ -151,5 +164,89 @@ def test_user_login(mock_send_validation_email: MagicMock, mock_send_username_co
 
     login_response_after_validation = _attempt_login(app)
     assert FULLNAME in login_response_after_validation
+
+
+def _create_shadow_account(email: str) -> Dict:
+    context = {'model': model, 'session': model.Session, 'ignore_auth': True}
+    return _get_action('hdx_shadow_user_create')(context, {'email': email})
+
+
+def _change_email_in_session(app: CKANTestApp, client, email: str):
+    return post_with_csrf(app, h.url_for('hdx_user_onboarding.change_email'), data={'email': email, 'email2': email},
+                          client=client)
+
+
+def _validation_email_recipients(mock_send_validation_email: MagicMock) -> list:
+    return [call[0][0]['email'] for call in mock_send_validation_email.call_args_list]
+
+
+@pytest.mark.usefixtures('hdx_clean_db', 'clean_index', 'with_request_context')
+@pytest.mark.parametrize('scenario', ['shadow-claim', 'shadow-claim-with-state', 'pending-set-to-shadow'])
+@mock.patch('ckanext.hdx_users.helpers.tokens.send_validation_email')
+def test_shadow_account_email_cannot_change_during_signup(mock_send_validation_email: MagicMock, scenario: str,
+                                                          app: CKANTestApp):
+    client = app.test_client()
+    if scenario == 'pending-set-to-shadow':
+        _apply_for_user_account(app, {'email': GUEST_EMAIL, 'email2': GUEST_EMAIL}, client=client)
+        user_obj = model.User.by_name(USERNAME)
+        user_obj.state = 'shadow'
+        model.Session.commit()
+        shadow_user_id = user_obj.id
+    else:
+        shadow_user = _create_shadow_account(GUEST_EMAIL)
+        assert shadow_user['action_performed'] == 'created-shadow-account'
+        shadow_user_id = shadow_user['id']
+        additional_params = {'state': 'pending', 'about': ABOUT_TEXT} if scenario == 'shadow-claim-with-state' else {}
+        _apply_for_user_account(app, dict(additional_params, email=GUEST_EMAIL, email2=GUEST_EMAIL), client=client)
+
+    change_email_response = _change_email_in_session(app, client, CHANGED_EMAIL)
+    assert change_email_response.status_code == 404
+
+    user_dict = _get_action('user_show')({'keep_email': True}, {'id': shadow_user_id})
+    assert user_dict['email'] == GUEST_EMAIL
+    assert user_dict['state'] == 'shadow'
+    assert user_dict['about'] != ABOUT_TEXT
+    assert CHANGED_EMAIL not in _validation_email_recipients(mock_send_validation_email)
+
+
+@pytest.mark.usefixtures('hdx_clean_db', 'clean_index', 'with_request_context')
+@pytest.mark.ckan_config('ckanext.security.brute_force_key', 'user_name')
+@mock.patch('ckanext.security.authenticator.LoginThrottle')
+@mock.patch('ckanext.hdx_users.views.onboarding.send_username_confirmation_email')
+@mock.patch('ckanext.hdx_users.helpers.tokens.send_validation_email')
+def test_shadow_account_owner_can_claim_it(mock_send_validation_email: MagicMock,
+                                           mock_send_username_confirmation_email: MagicMock,
+                                           MockLoginThrottle: MagicMock, app: CKANTestApp):
+    MockLoginThrottle.return_value.is_locked.return_value = False
+    shadow_user = _create_shadow_account(GUEST_EMAIL)
+
+    user_detail_result = _apply_for_user_account(app, {'email': GUEST_EMAIL, 'email2': GUEST_EMAIL})
+    assert user_detail_result.status_code == 200
+    assert _validation_email_recipients(mock_send_validation_email) == [GUEST_EMAIL]
+
+    token = mock_send_validation_email.call_args[0][1]['token']
+    account_validation_response = _validate_account(app, token)
+    assert account_validation_response.status_code == 200
+
+    user_dict = _get_action('user_show')({'keep_email': True}, {'id': shadow_user['id']})
+    assert user_dict['name'] == USERNAME
+    assert user_dict['email'] == GUEST_EMAIL
+    assert user_dict['state'] == 'active'
+
+    login_response = _attempt_login(app)
+    assert FULLNAME in login_response
+
+
+@pytest.mark.usefixtures('hdx_clean_db', 'clean_index', 'with_request_context')
+@mock.patch('ckanext.hdx_users.helpers.tokens.send_validation_email')
+def test_new_signup_can_change_email_in_same_session(mock_send_validation_email: MagicMock, app: CKANTestApp):
+    client = app.test_client()
+    _apply_for_user_account(app, {'email': NEW_USER_EMAIL, 'email2': NEW_USER_EMAIL}, client=client)
+    _change_email_in_session(app, client, CHANGED_EMAIL)
+
+    user_dict = _get_action('user_show')({'keep_email': True}, {'id': USERNAME})
+    assert user_dict['email'] == CHANGED_EMAIL
+    assert user_dict['state'] == 'pending'
+    assert _validation_email_recipients(mock_send_validation_email) == [NEW_USER_EMAIL, CHANGED_EMAIL]
 
 

@@ -15,7 +15,7 @@ PASSWORD = 'Best_password_ever0'
 FULLNAME = 'Test User'
 
 
-def _apply_for_user_account(app: CKANTestApp, additional_params: Dict = None) -> TestResponse:
+def _apply_for_user_account(app: CKANTestApp, additional_params: Dict = None, client=None) -> TestResponse:
     user_detail_url = h.url_for('hdx_user_onboarding.user-info')
     post_dict = {
         'fullname': FULLNAME,
@@ -28,7 +28,7 @@ def _apply_for_user_account(app: CKANTestApp, additional_params: Dict = None) ->
     }
     if additional_params:
         post_dict.update(additional_params)
-    user_detail_result = post_with_csrf(app, user_detail_url, data=post_dict)
+    user_detail_result = post_with_csrf(app, user_detail_url, data=post_dict, client=client)
     return user_detail_result
 
 def _validate_account(app: CKANTestApp, token: str) -> TestResponse:
