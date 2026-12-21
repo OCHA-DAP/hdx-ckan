@@ -27,6 +27,7 @@ HIDDEN_FIELDS_DATASET = 'dataset_with_hidden_resource_fields'
 HIDDEN_FIELDS_EDITOR = 'hidden_fields_editor'
 HIDDEN_FIELDS_PLAIN_USER = 'hidden_fields_plain_user'
 HIDDEN_FIELDS_SDD_MANAGER = 'hidden_fields_sdd_manager'
+HIDDEN_FIELDS_MEMBER = 'hidden_fields_member'
 QUARANTINED_URL = 'https://quarantine.example.org/markerquarantinedfile.csv'
 MAINTAINER_EMAIL = 'markermaintainer@maintainer.example.org'
 SDD_REPORT = 'markersddreport'
@@ -64,7 +65,9 @@ SEARCH_VARIANTS = {
 FILTER_VARIANTS = {
     'fq_maintainer_email': {'q': '*:*', 'fq': 'maintainer_email:markermaintainer*'},
     'fq_res_url': {'q': '*:*', 'fq': 'res_url:"{}"'.format(QUARANTINED_URL)},
+    'fq_urls': {'q': '*:*', 'fq': 'urls:*markerquarantinedfile*'},
 }
+RESOURCE_SEARCH_BY_NAME = {'query': 'name:Resource with hidden fields'}
 SDD_QA_MARKERS = [SDD_REPORT, SENSITIVE, QA_HAPI_REPORT]
 ACTIVITY_VARIANTS = {
     'package_activity_list': ('package_activity_list', {'id': HIDDEN_FIELDS_DATASET}),
@@ -204,6 +207,9 @@ class TestHDXPackageShow(hdx_test_with_inds_and_orgs.HDXWithIndsAndOrgsTest):
             _context('testsysadmin'), {'id': 'hdx-test-org', 'username': HIDDEN_FIELDS_SDD_MANAGER, 'role': 'editor'})
         Permissions(HIDDEN_FIELDS_SDD_MANAGER).set_permissions(_context('testsysadmin'),
                                                                [Permissions.PERMISSION_MANAGE_SDD_REPORT])
+        factories.User(name=HIDDEN_FIELDS_MEMBER, email='hidden_fields_member@example.org')
+        _get_action('organization_member_create')(
+            _context('testsysadmin'), {'id': 'hdx-test-org', 'username': HIDDEN_FIELDS_MEMBER, 'role': 'member'})
 
         dataset_id, resource_id = _create_dataset_with_sdd_fields(
             HIDDEN_FIELDS_DATASET, 'Dataset with hidden resource fields', {
@@ -245,7 +251,7 @@ class TestHDXPackageShow(hdx_test_with_inds_and_orgs.HDXWithIndsAndOrgsTest):
         for dataset in result['results']:
             assert 'maintainer_email' not in dataset
 
-    @pytest.mark.parametrize('user', [None, HIDDEN_FIELDS_PLAIN_USER])
+    @pytest.mark.parametrize('user', [None, HIDDEN_FIELDS_PLAIN_USER, HIDDEN_FIELDS_MEMBER])
     @pytest.mark.parametrize('variant', sorted(SEARCH_VARIANTS))
     def test_package_search_returns_no_field_package_show_hides(self, user, variant):
         result = _search_or_none(user, SEARCH_VARIANTS[variant])
@@ -283,6 +289,30 @@ class TestHDXPackageShow(hdx_test_with_inds_and_orgs.HDXWithIndsAndOrgsTest):
         assert resource['sensitive'] == SENSITIVE
         assert resource['qa_hapi_report'] == QA_HAPI_REPORT
         assert DATA_DICTIONARY_MARKER in json.dumps(resource['hdx_data_dictionary'])
+
+    @pytest.mark.parametrize('user', [None, HIDDEN_FIELDS_PLAIN_USER, HIDDEN_FIELDS_MEMBER])
+    def test_resource_search_returns_no_field_package_show_hides(self, user):
+        result = _get_action('resource_search')(_context(user), dict(RESOURCE_SEARCH_BY_NAME))
+        assert result['count'] >= 1
+        result_json = json.dumps(result, default=str)
+        for marker in HIDDEN_MARKERS:
+            assert marker not in result_json
+
+    @pytest.mark.parametrize('user', [None, HIDDEN_FIELDS_PLAIN_USER, HIDDEN_FIELDS_MEMBER])
+    def test_resource_search_cannot_filter_on_url(self, user):
+        with pytest.raises(tk.ValidationError):
+            _get_action('resource_search')(_context(user), {'query': 'url:markerquarantinedfile'})
+
+    def test_resource_search_keeps_hidden_fields_for_sysadmin(self):
+        result = _get_action('resource_search')(_context('testsysadmin'), {'query': 'url:markerquarantinedfile'})
+        resource = result['results'][0]
+        assert resource['url'] == QUARANTINED_URL
+        assert resource['sdd_report'] == SDD_REPORT
+        assert resource['qa_hapi_report'] == QA_HAPI_REPORT
+
+    def test_resource_search_keeps_quarantined_url_for_org_editor(self):
+        result = _get_action('resource_search')(_context(HIDDEN_FIELDS_EDITOR), dict(RESOURCE_SEARCH_BY_NAME))
+        assert result['results'][0]['url'] == QUARANTINED_URL
 
     def test_package_search_plain_fields_and_collapse_work_for_anonymous(self):
         result = _get_action('package_search')(_context(), dict(SEARCH_BY_NAME, fl='id name title'))

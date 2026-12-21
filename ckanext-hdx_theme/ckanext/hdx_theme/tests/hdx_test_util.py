@@ -26,7 +26,7 @@ def get_csrf_form_field(client, page_url=None):
 def post_with_csrf(app, url, data=None, client=None, **kwargs):
     '''
     Like ``CKANTestApp.post()``, but adds a valid CSRF token to ``data``.
-    The token is fetched anonymously, so ``kwargs`` (e.g. ``headers``) only apply to the POST.
+    The token is fetched without ``kwargs`` (e.g. ``headers``), which only apply to the POST.
     Pass ``client`` to keep one session across requests; otherwise a new client is opened.
     '''
     client = client or app.test_client()

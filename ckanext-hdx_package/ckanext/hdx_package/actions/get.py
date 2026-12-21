@@ -534,16 +534,17 @@ def _remove_unwanted_dataset_properties(context, search_results):
 
     _remove_hidden_resource_properties(context, dataset_list)
 
-    for expanded_group in (search_results.get('expanded') or {}).values():
-        for doc in expanded_group.get('docs', []):
-            doc.pop('data_dict', None)
-            doc.pop('validated_data_dict', None)
+    expanded_docs = [doc for expanded_group in (search_results.get('expanded') or {}).values()
+                     for doc in expanded_group.get('docs', [])]
+    for doc in dataset_list + expanded_docs:
+        doc.pop('data_dict', None)
+        doc.pop('validated_data_dict', None)
 
 
 def _remove_hidden_resource_properties(context, dataset_list, quarantined_resource_ids=()):
     can_manage_sdd_report = None
     can_view_qa_hapi_report = None
-    can_update_dataset = {}
+    editable_org_ids = None
 
     for dataset_dict in dataset_list:
         for resource_dict in dataset_dict.get('resources') or []:
@@ -562,15 +563,24 @@ def _remove_hidden_resource_properties(context, dataset_list, quarantined_resour
 
             in_quarantine = resource_dict.get('in_quarantine') or resource_dict.get('id') in quarantined_resource_ids
             if in_quarantine or 'hdx_data_dictionary' in resource_dict:
-                package_id = resource_dict.get('package_id')
-                if package_id not in can_update_dataset:
-                    can_update_dataset[package_id] = _is_authorized_in_new_context(context, 'package_update',
-                                                                                    {'id': package_id})
-                if not can_update_dataset[package_id]:
+                if editable_org_ids is None:
+                    editable_org_ids = _editable_org_ids(context)
+                if dataset_dict.get('owner_org') not in editable_org_ids:
                     resource_dict.pop('hdx_data_dictionary', None)
                     if in_quarantine:
                         for field_name in ('url', 'alt_url', 'download_url', 'hdx_rel_url', 'fs_check_info'):
                             resource_dict.pop(field_name, None)
+
+
+def _editable_org_ids(context):
+    user = context.get('user')
+    if not user:
+        return set()
+    org_list = get_action('organization_list_for_user')(
+        {'model': context['model'], 'session': context['session'], 'user': user,
+         'auth_user_obj': context.get('auth_user_obj')},
+        {'permission': 'update_dataset', 'include_dataset_count': False})
+    return {org_dict['id'] for org_dict in org_list}
 
 
 def _is_authorized_in_new_context(context, action, data_dict):
@@ -595,6 +605,30 @@ def resource_show(context, data_dict):
     _additional_hdx_resource_show_processing(context, resource_dict)
 
     return resource_dict
+
+
+@tk.chained_action
+def resource_search(up_func, context, data_dict):
+    user = context.get('user')
+    if context.get('ignore_auth') or context.get('search_query') or (user and authz.is_sysadmin(user)):
+        return up_func(context, data_dict)
+
+    query = data_dict.get('query')
+    query_terms = [query] if isinstance(query, str) else query or []
+    if any(isinstance(term, str) and term.split(':', 1)[0] == 'url' for term in query_terms):
+        raise ValidationError({'query': _('Field "url" is not supported in resource_search.')})
+
+    result = up_func(context, data_dict)
+    resource_list = result.get('results') or []
+    package_ids = {resource_dict.get('package_id') for resource_dict in resource_list}
+    owner_orgs = dict(
+        model.Session.query(model.Package.id, model.Package.owner_org).filter(model.Package.id.in_(package_ids))
+    ) if package_ids else {}
+    _remove_hidden_resource_properties(context, [
+        {'owner_org': owner_orgs.get(resource_dict.get('package_id')), 'resources': [resource_dict]}
+        for resource_dict in resource_list
+    ])
+    return result
 
 
 def _additional_hdx_resource_show_processing(context, resource_dict, just_for_reindexing=False):

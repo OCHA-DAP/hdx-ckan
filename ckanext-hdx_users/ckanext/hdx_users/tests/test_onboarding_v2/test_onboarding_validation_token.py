@@ -29,6 +29,7 @@ h = tk.h
 GUEST_EMAIL = 'guest@test.ttt'
 NEW_USER_EMAIL = 'new_user@test.ttt'
 CHANGED_EMAIL = 'changed@test.ttt'
+ABOUT_TEXT = 'Text sent with the signup form'
 
 
 @pytest.fixture(autouse=True)
@@ -195,13 +196,16 @@ def test_shadow_account_email_cannot_change_during_signup(mock_send_validation_e
         shadow_user = _create_shadow_account(GUEST_EMAIL)
         assert shadow_user['action_performed'] == 'created-shadow-account'
         shadow_user_id = shadow_user['id']
-        additional_params = {'state': 'pending'} if scenario == 'shadow-claim-with-state' else {}
+        additional_params = {'state': 'pending', 'about': ABOUT_TEXT} if scenario == 'shadow-claim-with-state' else {}
         _apply_for_user_account(app, dict(additional_params, email=GUEST_EMAIL, email2=GUEST_EMAIL), client=client)
 
-    _change_email_in_session(app, client, CHANGED_EMAIL)
+    change_email_response = _change_email_in_session(app, client, CHANGED_EMAIL)
+    assert change_email_response.status_code == 404
 
     user_dict = _get_action('user_show')({'keep_email': True}, {'id': shadow_user_id})
     assert user_dict['email'] == GUEST_EMAIL
+    assert user_dict['state'] == 'shadow'
+    assert user_dict['about'] != ABOUT_TEXT
     assert CHANGED_EMAIL not in _validation_email_recipients(mock_send_validation_email)
 
 

@@ -478,6 +478,7 @@ class HDXPackagePlugin(plugins.SingletonPlugin, tk.DefaultDatasetForm):
             'resource_update': hdx_update.resource_update,
             'resource_patch': hdx_patch.resource_patch,
             'resource_show': hdx_get.resource_show,
+            'resource_search': hdx_get.resource_search,
             'resource_delete': hdx_delete.resource_delete,
             'resource_view_list': hdx_get.resource_view_list,
             'package_search': hdx_get.package_search,
