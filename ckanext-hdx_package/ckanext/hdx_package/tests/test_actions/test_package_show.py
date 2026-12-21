@@ -16,6 +16,7 @@ import ckan.plugins.toolkit as tk
 import ckan.tests.factories as factories
 
 import ckanext.hdx_theme.tests.hdx_test_with_inds_and_orgs as hdx_test_with_inds_and_orgs
+from ckanext.hdx_users.helpers.permissions import Permissions
 
 log = logging.getLogger(__name__)
 
@@ -25,6 +26,7 @@ _get_action = tk.get_action
 HIDDEN_FIELDS_DATASET = 'dataset_with_hidden_resource_fields'
 HIDDEN_FIELDS_EDITOR = 'hidden_fields_editor'
 HIDDEN_FIELDS_PLAIN_USER = 'hidden_fields_plain_user'
+HIDDEN_FIELDS_SDD_MANAGER = 'hidden_fields_sdd_manager'
 QUARANTINED_URL = 'https://quarantine.example.org/markerquarantinedfile.csv'
 MAINTAINER_EMAIL = 'markermaintainer@maintainer.example.org'
 SDD_REPORT = 'markersddreport'
@@ -33,6 +35,11 @@ QA_HAPI_REPORT = 'markerqahapireport'
 DATA_DICTIONARY_MARKER = 'markerdatadictionary'
 HIDDEN_MARKERS = ['markerquarantinedfile', 'markermaintainer', SDD_REPORT, SENSITIVE, QA_HAPI_REPORT,
                   DATA_DICTIONARY_MARKER]
+EDITED_SENSITIVE = 'not-sensitive'
+EDITED_SDD_REPORT = 'markereditedreport'
+EDITED_NOTES = 'Notes edited through the form'
+EDITED_DESCRIPTION = 'Description edited through the form'
+UPLOAD_FILE_NAME = 'markeruploadfile.csv'
 
 SEARCH_BY_NAME = {'q': '*:*', 'fq': 'name:' + HIDDEN_FIELDS_DATASET}
 SEARCH_COLLAPSED_BY_ORG = {
@@ -72,6 +79,10 @@ ACTIVITY_VARIANTS = {
     'activity_diff': ('activity_diff', {'object_type': 'package'}),
     'activity_diff_html': ('activity_diff', {'object_type': 'package', 'diff_type': 'html'}),
 }
+CONTRIBUTE_EDIT_VARIANTS = {
+    'with-sdd-edits': {'sensitive': EDITED_SENSITIVE, 'sdd_report': EDITED_SDD_REPORT},
+    'without-sdd-fields': {},
+}
 
 
 def _context(user=None):
@@ -100,6 +111,75 @@ def _activity_call_or_none(user, variant):
         return None
 
 
+def _create_dataset_with_sdd_fields(name):
+    dataset_dict = _get_action('package_create')(_context('testsysadmin'), {
+        'package_creator': 'test function',
+        'private': False,
+        'dataset_date': '[1960-01-01 TO 2012-12-31]',
+        'caveats': 'These are the caveats',
+        'license_other': 'TEST OTHER LICENSE',
+        'methodology': 'This is a test methodology',
+        'dataset_source': 'World Bank',
+        'license_id': 'hdx-other',
+        'name': name,
+        'notes': 'This is a dataset with SDD fields',
+        'title': name,
+        'groups': [{'name': 'roger'}],
+        'owner_org': 'hdx-test-org',
+        'resources': [{
+            'url': 'https://example.org/sdd-file.csv',
+            'resource_type': 'api',
+            'format': 'CSV',
+            'name': 'Resource with SDD fields',
+        }],
+    })
+    resource_id = dataset_dict['resources'][0]['id']
+    _get_action('resource_patch')(_context('testsysadmin'), {
+        'id': resource_id,
+        'sdd_report': SDD_REPORT,
+        'sensitive': SENSITIVE,
+    })
+    return dataset_dict['id'], resource_id
+
+
+def _stored_dataset(dataset_id):
+    return _get_action('package_show')(dict(_context('testsysadmin'), use_cache=False), {'id': dataset_id})
+
+
+def _token(user):
+    return factories.APIToken(user=user, expires_in=2, unit=60 * 60)['token']
+
+
+def _contribute_edit(app, user, name, dataset_id, resource_id, resource_fields):
+    params = {
+        'save': 'update-dataset-json',
+        'id': dataset_id,
+        'private': 'false',
+        'title': name,
+        'name': name,
+        'notes': EDITED_NOTES,
+        'subnational': 1,
+        'dataset_source': 'World Bank',
+        'owner_org': 'hdx-test-org',
+        'locations': 'roger',
+        'maintainer': 'testsysadmin',
+        'license_id': 'cc-by',
+        'methodology': 'Census',
+        'data_update_frequency': -1,
+        'dataset_date': '[1960-01-01 TO 2012-12-31]',
+        'resources__0__id': resource_id,
+        'resources__0__position': 0,
+        'resources__0__url': 'https://example.org/sdd-file.csv',
+        'resources__0__format': 'CSV',
+        'resources__0__url_type': 'api',
+        'resources__0__resource_type': 'api',
+        'resources__0__name': 'Resource with SDD fields',
+    }
+    for field_name, value in resource_fields.items():
+        params['resources__0__' + field_name] = value
+    app.post('/contribute/edit/{}'.format(dataset_id), params=params, headers={'Authorization': _token(user)})
+
+
 class TestHDXPackageShow(hdx_test_with_inds_and_orgs.HDXWithIndsAndOrgsTest):
 
     @classmethod
@@ -119,6 +199,11 @@ class TestHDXPackageShow(hdx_test_with_inds_and_orgs.HDXWithIndsAndOrgsTest):
         factories.User(name=HIDDEN_FIELDS_PLAIN_USER, email='hidden_fields_plain_user@example.org')
         _get_action('organization_member_create')(
             _context('testsysadmin'), {'id': 'hdx-test-org', 'username': HIDDEN_FIELDS_EDITOR, 'role': 'editor'})
+        factories.User(name=HIDDEN_FIELDS_SDD_MANAGER, email='hidden_fields_sdd_manager@example.org')
+        _get_action('organization_member_create')(
+            _context('testsysadmin'), {'id': 'hdx-test-org', 'username': HIDDEN_FIELDS_SDD_MANAGER, 'role': 'editor'})
+        Permissions(HIDDEN_FIELDS_SDD_MANAGER).set_permissions(_context('testsysadmin'),
+                                                               [Permissions.PERMISSION_MANAGE_SDD_REPORT])
 
         dataset_dict = _get_action('package_create')(_context('testsysadmin'), {
             'package_creator': 'test function',
@@ -153,8 +238,6 @@ class TestHDXPackageShow(hdx_test_with_inds_and_orgs.HDXWithIndsAndOrgsTest):
             ]),
         })
         _get_action('hdx_qa_resource_patch')(_context('testsysadmin'), {'id': resource_id, 'in_quarantine': True})
-        _get_action('package_patch')(_context('testsysadmin'),
-                                     {'id': dataset_dict['id'], 'maintainer_email': MAINTAINER_EMAIL})
         cls.app.post('/api/action/package_patch', json={'id': dataset_dict['id'], 'maintainer_email': MAINTAINER_EMAIL},
                      headers={'Authorization': cls.testsysadmin_token})
         search.rebuild(package_id=dataset_dict['id'])
@@ -270,3 +353,77 @@ class TestHDXPackageShow(hdx_test_with_inds_and_orgs.HDXWithIndsAndOrgsTest):
         assert dataset_dict['type'] == 'dataset'
         assert dataset_dict['resources'][0]['name'] == 'Resource with hidden fields'
         assert dataset_dict['resources'][0]['format'] == 'CSV'
+
+    @pytest.mark.parametrize('user', [None, HIDDEN_FIELDS_PLAIN_USER])
+    def test_package_show_edit_returns_no_sdd_field_to_non_editor(self, user):
+        dataset_dict = _get_action('package_show_edit')(_context(user), {'id': HIDDEN_FIELDS_DATASET})
+        result_json = json.dumps(dataset_dict, default=str)
+        assert dataset_dict['resources'][0]['name'] == 'Resource with hidden fields'
+        assert SDD_REPORT not in result_json
+        assert SENSITIVE not in result_json
+
+    def test_package_show_edit_keeps_sdd_fields_for_sysadmin(self):
+        dataset_dict = _get_action('package_show_edit')(_context('testsysadmin'), {'id': HIDDEN_FIELDS_DATASET})
+        resource = dataset_dict['resources'][0]
+        assert resource['sdd_report'] == SDD_REPORT
+        assert resource['sensitive'] == SENSITIVE
+
+    def test_package_show_edit_keeps_upload_file_name_for_org_editor(self):
+        dataset_id, _ = _create_dataset_with_sdd_fields('sdd-upload-name-dataset')
+        _get_action('resource_create')(_context('testsysadmin'), {
+            'package_id': dataset_id,
+            'url': UPLOAD_FILE_NAME,
+            'resource_type': 'file.upload',
+            'url_type': 'upload',
+            'format': 'CSV',
+            'name': UPLOAD_FILE_NAME,
+        })
+        dataset_dict = _get_action('package_show_edit')(_context(HIDDEN_FIELDS_EDITOR), {'id': dataset_id})
+        upload_urls = [r['url'] for r in dataset_dict['resources'] if r['name'] == UPLOAD_FILE_NAME]
+        assert upload_urls == [UPLOAD_FILE_NAME]
+
+    @pytest.mark.parametrize('variant', sorted(CONTRIBUTE_EDIT_VARIANTS))
+    def test_contribute_edit_by_org_editor_keeps_stored_sdd_fields(self, variant):
+        name = 'sdd-contribute-' + variant
+        dataset_id, resource_id = _create_dataset_with_sdd_fields(name)
+        _contribute_edit(self.app, HIDDEN_FIELDS_EDITOR, name, dataset_id, resource_id,
+                         CONTRIBUTE_EDIT_VARIANTS[variant])
+        dataset_dict = _stored_dataset(dataset_id)
+        assert dataset_dict['notes'] == EDITED_NOTES
+        assert dataset_dict['resources'][0]['sensitive'] == SENSITIVE
+        assert dataset_dict['resources'][0]['sdd_report'] == SDD_REPORT
+
+    def test_resource_edit_form_does_not_let_org_editor_change_sdd_fields(self):
+        dataset_id, resource_id = _create_dataset_with_sdd_fields('sdd-resource-edit-dataset')
+        self.app.post('/dataset/{}/resource/{}/edit'.format(dataset_id, resource_id), params={
+            'save': '',
+            'url': 'https://example.org/sdd-file.csv',
+            'name': 'Resource with SDD fields',
+            'format': 'CSV',
+            'resource_type': 'api',
+            'description': EDITED_DESCRIPTION,
+            'sensitive': EDITED_SENSITIVE,
+            'sdd_report': EDITED_SDD_REPORT,
+        }, headers={'Authorization': _token(HIDDEN_FIELDS_EDITOR)}, follow_redirects=False)
+        resource = _stored_dataset(dataset_id)['resources'][0]
+        assert resource['description'] == EDITED_DESCRIPTION
+        assert resource['sensitive'] == SENSITIVE
+        assert resource['sdd_report'] == SDD_REPORT
+
+    def test_contribute_edit_lets_sdd_manager_change_sdd_fields(self):
+        name = 'sdd-contribute-manager-dataset'
+        dataset_id, resource_id = _create_dataset_with_sdd_fields(name)
+        _contribute_edit(self.app, HIDDEN_FIELDS_SDD_MANAGER, name, dataset_id, resource_id,
+                         {'sensitive': EDITED_SENSITIVE, 'sdd_report': EDITED_SDD_REPORT})
+        resource = _stored_dataset(dataset_id)['resources'][0]
+        assert resource['sensitive'] == EDITED_SENSITIVE
+        assert resource['sdd_report'] == EDITED_SDD_REPORT
+
+    def test_resource_patch_by_org_editor_keeps_stored_sdd_fields(self):
+        dataset_id, resource_id = _create_dataset_with_sdd_fields('sdd-resource-patch-dataset')
+        _get_action('resource_patch')(_context(HIDDEN_FIELDS_EDITOR),
+                                      {'id': resource_id, 'description': EDITED_DESCRIPTION})
+        resource = _stored_dataset(dataset_id)['resources'][0]
+        assert resource['description'] == EDITED_DESCRIPTION
+        assert resource['sensitive'] == SENSITIVE
+        assert resource['sdd_report'] == SDD_REPORT

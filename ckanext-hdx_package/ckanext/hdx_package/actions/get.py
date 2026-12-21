@@ -828,7 +828,8 @@ def package_show_edit(context, data_dict):
     # Requires use_cache and for_edit in the context so resource urls for file
     # uploads don't include the full qualified url path.
     context['use_cache'] = False
-    context['for_edit'] = True
+    if _is_authorized_in_new_context(context, 'package_update', {'id': data_dict.get('id')}):
+        context['for_edit'] = True
 
     return package_show(context, data_dict)
 
