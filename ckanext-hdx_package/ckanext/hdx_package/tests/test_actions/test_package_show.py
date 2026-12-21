@@ -81,6 +81,7 @@ ACTIVITY_VARIANTS = {
     'activity_data_show_package': ('activity_data_show', {'object_type': 'package'}),
     'activity_diff': ('activity_diff', {'object_type': 'package'}),
     'activity_diff_html': ('activity_diff', {'object_type': 'package', 'diff_type': 'html'}),
+    'activity_diff_actor': ('activity_diff', {'object_type': 'actor'}),
 }
 CONTRIBUTE_EDIT_VARIANTS = {
     'with-sdd-edits': {'sensitive': EDITED_SENSITIVE, 'sdd_report': EDITED_SDD_REPORT},
@@ -313,6 +314,13 @@ class TestHDXPackageShow(hdx_test_with_inds_and_orgs.HDXWithIndsAndOrgsTest):
     def test_resource_search_keeps_quarantined_url_for_org_editor(self):
         result = _get_action('resource_search')(_context(HIDDEN_FIELDS_EDITOR), dict(RESOURCE_SEARCH_BY_NAME))
         assert result['results'][0]['url'] == QUARANTINED_URL
+
+    def test_resource_search_works_over_get(self):
+        res = self.app.get('/api/action/resource_search', params=dict(RESOURCE_SEARCH_BY_NAME))
+        assert res.status_code == 200
+        assert 'Resource with hidden fields' in res.body
+        for marker in HIDDEN_MARKERS:
+            assert marker not in res.body
 
     def test_package_search_plain_fields_and_collapse_work_for_anonymous(self):
         result = _get_action('package_search')(_context(), dict(SEARCH_BY_NAME, fl='id name title'))

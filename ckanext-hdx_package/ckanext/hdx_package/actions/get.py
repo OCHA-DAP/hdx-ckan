@@ -607,6 +607,7 @@ def resource_show(context, data_dict):
     return resource_dict
 
 
+@logic.side_effect_free
 @tk.chained_action
 def resource_search(up_func, context, data_dict):
     user = context.get('user')
@@ -1189,8 +1190,8 @@ def activity_data_show(up_func, context, data_dict):
 @tk.chained_action
 def activity_diff(up_func, context, data_dict):
     result = up_func(context, data_dict)
-    if data_dict.get('object_type') == 'package' and \
-            _remove_hidden_activity_properties(context, result['activities']):
+    properties_removed = _remove_hidden_activity_properties(context, result['activities'])
+    if data_dict.get('object_type') == 'package' and properties_removed:
         obj_lines = [
             json.dumps(activity_dict['data'].get('package'), indent=2, sort_keys=True).split('\n')
             for activity_dict in result['activities']
@@ -1342,6 +1343,7 @@ def hdx_send_mail_request_tags(context, data_dict):
     return None
 
 
+@logic.side_effect_free
 @tk.chained_action
 def resource_view_list(up_func, context, data_dict):
     """

@@ -64,3 +64,22 @@ class TestResourceViewActions(hdx_test_with_inds_and_orgs.HDXWithIndsAndOrgsTest
         assert updated_resource_views[0].get('id') != created_resource_views[0].get('id'), 'A different view must have been created'
         assert updated_resource_views[0].get('title') == 'Data Explorer'
         assert updated_resource_views[0].get('view_type') == 'recline_view'
+
+    def test_resource_view_list_works_over_get(self):
+        context = {
+            'ignore_auth': True,
+            'model': model,
+            'session': model.Session,
+            'user': 'testsysadmin'
+        }
+        resource_dict = self._get_action('resource_create')(context, {
+            'url': 'https://example.org/view-list-over-get.csv',
+            'resource_type': 'api',
+            'format': 'CSV',
+            'name': 'view-list-over-get.csv',
+            'package_id': 'test_dataset_1',
+        })
+
+        res = self.app.get('/api/action/resource_view_list', params={'id': resource_dict['id']})
+        assert res.status_code == 200
+        assert '"success": true' in res.body
