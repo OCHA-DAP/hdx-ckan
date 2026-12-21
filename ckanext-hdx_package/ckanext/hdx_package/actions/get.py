@@ -4,9 +4,11 @@ Created on Sep 02, 2015
 @author: alexandru-m-g
 """
 
+import difflib
 import json
 import logging
 import os
+import re
 
 import dateutil.parser
 import sqlalchemy
@@ -44,6 +46,7 @@ from ckanext.hdx_package.helpers.resource_grouping import ResourceGrouping
 from ckanext.hdx_package.helpers.tag_recommender import TagRecommender, TagRecommenderTest
 from ckanext.hdx_search.actions.actions import hdx_get_package_showcase_id_list
 from ckanext.hdx_search.helpers.constants import DEFAULT_SORTING
+from ckanext.hdx_search.helpers.solr_local_params import UnsupportedSearchParamError
 from ckanext.s3filestore.helpers import generate_temporary_link
 
 config = tk.config
@@ -305,6 +308,9 @@ def package_search(context: Context, data_dict: DataDict) -> ActionResult.Packag
             labels = lib_plugins.get_permission_labels(
                 ).get_user_dataset_labels(context['auth_user_obj'])
 
+        if labels is not None and result_fl:
+            _check_search_fl(data_dict['fl'])
+
         # ADDED BY HDX - setting default query params
         _set_default_value_if_needed('qf', data_dict)
         _set_default_value_if_needed('tie', data_dict)
@@ -424,9 +430,16 @@ def package_search(context: Context, data_dict: DataDict) -> ActionResult.Packag
     _process_facet_queries(restructured_facets, facet_queries)
     search_results['facet_queries'] = facet_queries
 
-    _remove_unwanted_dataset_properties(search_results.get('results'))
+    _remove_unwanted_dataset_properties(context, search_results)
 
     return search_results
+
+
+def _check_search_fl(fl):
+    for field_name in fl.replace(',', ' ').split():
+        if not field_name.isidentifier() or field_name in (
+                'data_dict', 'validated_data_dict', 'maintainer_email', 'res_url'):
+            raise UnsupportedSearchParamError("Only plain names of public fields are supported in param 'fl'.")
 
 
 def _set_default_value_if_needed(query_param, data_dict):
@@ -510,10 +523,66 @@ def _generate_facet_queries_list(query_dict):
         for key, value in query_dict.items()]
 
 
-def _remove_unwanted_dataset_properties(dataset_list):
+def _remove_unwanted_dataset_properties(context, search_results):
+    dataset_list = search_results.get('results')
     if dataset_list:
         for dataset_dict in dataset_list:
             dataset_dict.pop('maintainer_email', None)
+
+    user = context.get('user')
+    if context.get('ignore_auth') or (user and authz.is_sysadmin(user)):
+        return
+
+    _remove_hidden_resource_properties(context, dataset_list or [])
+
+    expanded_docs = [doc for expanded_group in (search_results.get('expanded') or {}).values()
+                     for doc in expanded_group.get('docs', [])]
+    for doc in (dataset_list or []) + expanded_docs:
+        doc.pop('data_dict', None)
+        doc.pop('validated_data_dict', None)
+
+
+def _remove_hidden_resource_properties(context, dataset_list, quarantined_resource_ids=()):
+    can_manage_sdd_report = None
+    can_view_qa_hapi_report = None
+    can_update_dataset = {}
+
+    for dataset_dict in dataset_list:
+        for resource_dict in dataset_dict.get('resources') or []:
+            if 'sensitive' in resource_dict or 'sdd_report' in resource_dict:
+                if can_manage_sdd_report is None:
+                    can_manage_sdd_report = hdx_manage_resource_sdd_report(context, {})
+                if not can_manage_sdd_report:
+                    resource_dict.pop('sensitive', None)
+                    resource_dict.pop('sdd_report', None)
+
+            if 'qa_hapi_report' in resource_dict:
+                if can_view_qa_hapi_report is None:
+                    can_view_qa_hapi_report = _is_authorized_in_new_context(context, 'hdx_qa_hapi_report_view', {})
+                if not can_view_qa_hapi_report:
+                    resource_dict.pop('qa_hapi_report', None)
+
+            in_quarantine = resource_dict.get('in_quarantine') or resource_dict.get('id') in quarantined_resource_ids
+            if in_quarantine or 'hdx_data_dictionary' in resource_dict:
+                package_id = resource_dict.get('package_id')
+                if package_id not in can_update_dataset:
+                    can_update_dataset[package_id] = _is_authorized_in_new_context(context, 'package_update',
+                                                                                    {'id': package_id})
+                if not can_update_dataset[package_id]:
+                    resource_dict.pop('hdx_data_dictionary', None)
+                    if in_quarantine:
+                        for field_name in ('url', 'alt_url', 'download_url', 'hdx_rel_url', 'fs_check_info'):
+                            resource_dict.pop(field_name, None)
+
+
+def _is_authorized_in_new_context(context, action, data_dict):
+    try:
+        _check_access(action, {'model': context['model'], 'session': context['session'],
+                               'user': context.get('user'), 'auth_user_obj': context.get('auth_user_obj')},
+                      data_dict)
+        return True
+    except (NotAuthorized, NotFound):
+        return False
 
 
 @logic.side_effect_free
@@ -1017,25 +1086,132 @@ def hdx_send_mail_members(context, data_dict):
     return None
 
 
-@logic.validate(logic.schema.default_pagination_schema)
 @logic.side_effect_free
-def recently_changed_packages_activity_list(context, data_dict):
-    result = logic_get.recently_changed_packages_activity_list(context, data_dict)
-    user_obj = context.get('auth_user_obj')
-    is_sysadmin = user_obj and user_obj.sysadmin
-    if is_sysadmin:
-        return result
-
-    for item in result:
-        if 'data' in item:
-            _data = item.get('data')
-            if 'package' in _data:
-                _package_dict = _data.get('package')
-                member_list = get_action('hdx_member_list')(context, {'org_id': _package_dict.get('owner_org')})
-                if (member_list and not member_list.get('is_member')) or member_list is None:
-                    del _package_dict['maintainer_email']
-
+@tk.chained_action
+def recently_changed_packages_activity_list(up_func, context, data_dict):
+    result = up_func(context, data_dict)
+    _remove_hidden_activity_properties(context, result)
     return result
+
+
+@logic.side_effect_free
+@tk.chained_action
+def package_activity_list(up_func, context, data_dict):
+    result = up_func(context, data_dict)
+    _remove_hidden_activity_properties(context, result)
+    return result
+
+
+@logic.side_effect_free
+@tk.chained_action
+def organization_activity_list(up_func, context, data_dict):
+    result = up_func(context, data_dict)
+    _remove_hidden_activity_properties(context, result)
+    return result
+
+
+@logic.side_effect_free
+@tk.chained_action
+def group_activity_list(up_func, context, data_dict):
+    result = up_func(context, data_dict)
+    _remove_hidden_activity_properties(context, result)
+    return result
+
+
+@logic.side_effect_free
+@tk.chained_action
+def user_activity_list(up_func, context, data_dict):
+    result = up_func(context, data_dict)
+    _remove_hidden_activity_properties(context, result)
+    return result
+
+
+@logic.side_effect_free
+@tk.chained_action
+def dashboard_activity_list(up_func, context, data_dict):
+    result = up_func(context, data_dict)
+    _remove_hidden_activity_properties(context, result)
+    return result
+
+
+@logic.side_effect_free
+@tk.chained_action
+def activity_show(up_func, context, data_dict):
+    result = up_func(context, data_dict)
+    _remove_hidden_activity_properties(context, [result])
+    return result
+
+
+@logic.side_effect_free
+@tk.chained_action
+def activity_data_show(up_func, context, data_dict):
+    result = up_func(context, data_dict)
+    object_type = data_dict.get('object_type')
+    activity_dict = {'data': {object_type: result} if object_type else result}
+    _remove_hidden_activity_properties(context, [activity_dict])
+    return activity_dict['data'][object_type] if object_type else activity_dict['data']
+
+
+@logic.side_effect_free
+@tk.chained_action
+def activity_diff(up_func, context, data_dict):
+    result = up_func(context, data_dict)
+    if data_dict.get('object_type') == 'package' and \
+            _remove_hidden_activity_properties(context, result['activities']):
+        obj_lines = [
+            json.dumps(activity_dict['data'].get('package'), indent=2, sort_keys=True).split('\n')
+            for activity_dict in result['activities']
+        ]
+        diff_type = data_dict.get('diff_type', 'unified')
+        if diff_type == 'unified':
+            result['diff'] = '\n'.join(difflib.unified_diff(*obj_lines))
+        elif diff_type == 'context':
+            result['diff'] = '\n'.join(difflib.context_diff(*obj_lines))
+        else:
+            for obj_index in (0, 1):
+                wrapped_obj_lines = []
+                for line in obj_lines[obj_index]:
+                    wrapped_obj_lines.extend(re.findall(r'.{1,70}(?:\s+|$)', line))
+                obj_lines[obj_index] = wrapped_obj_lines
+            result['diff'] = difflib.HtmlDiff().make_table(*obj_lines)
+    return result
+
+
+def _remove_hidden_activity_properties(context, activity_list):
+    user = context.get('user')
+    if context.get('ignore_auth') or (user and authz.is_sysadmin(user)):
+        return False
+
+    package_list = []
+    for activity_dict in activity_list:
+        data = activity_dict.get('data')
+        if isinstance(data, dict) and isinstance(data.get('package'), dict):
+            package_dict = dict(data['package'])
+            if package_dict.get('resources'):
+                package_dict['resources'] = [dict(resource_dict) for resource_dict in package_dict['resources']]
+            activity_dict['data'] = dict(data, package=package_dict)
+            package_list.append(package_dict)
+
+    resource_ids = {resource_dict.get('id') for package_dict in package_list
+                    for resource_dict in package_dict.get('resources') or [] if resource_dict.get('id')}
+    quarantined_resource_ids = {
+        resource_id for resource_id, extras in
+        model.Session.query(model.Resource.id, model.Resource.extras).filter(model.Resource.id.in_(resource_ids))
+        if asbool((extras or {}).get('in_quarantine'))
+    } if resource_ids else set()
+    _remove_hidden_resource_properties(context, package_list, quarantined_resource_ids)
+
+    is_member_of_org = {}
+    for package_dict in package_list:
+        if 'maintainer_email' in package_dict:
+            org_id = package_dict.get('owner_org')
+            if org_id not in is_member_of_org:
+                member_list = get_action('hdx_member_list')(context, {'org_id': org_id}) if user else None
+                is_member_of_org[org_id] = bool(member_list and member_list.get('is_member'))
+            if not is_member_of_org[org_id]:
+                del package_dict['maintainer_email']
+
+    return True
 
 
 @logic.side_effect_free
