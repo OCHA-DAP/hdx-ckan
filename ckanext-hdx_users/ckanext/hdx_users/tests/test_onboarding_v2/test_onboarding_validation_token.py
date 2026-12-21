@@ -12,7 +12,7 @@ import ckanext.hdx_users.helpers.tokens as tokens
 import ckanext.hdx_users.model as umodel
 
 from ckan.tests.helpers import CKANTestApp
-from ckanext.hdx_theme.tests.hdx_test_util import get_csrf_form_field
+from ckanext.hdx_theme.tests.hdx_test_util import post_with_csrf
 from ckanext.hdx_users.helpers.reset_password import make_key
 
 from ckanext.hdx_users.tests.test_onboarding_v2.helper import (
@@ -20,7 +20,6 @@ from ckanext.hdx_users.tests.test_onboarding_v2.helper import (
     _validate_account,
     _attempt_login,
     USERNAME,
-    PASSWORD,
     FULLNAME
 )
 
@@ -36,7 +35,6 @@ CHANGED_EMAIL = 'changed@test.ttt'
 def close_db_session():
     yield
     model.Session.remove()
-
 
 
 @pytest.mark.usefixtures('hdx_clean_db', 'clean_index', 'with_request_context')
@@ -172,28 +170,9 @@ def _create_shadow_account(email: str) -> Dict:
     return _get_action('hdx_shadow_user_create')(context, {'email': email})
 
 
-def _post_in_session(client, url: str, data: Dict):
-    post_data = dict(data)
-    post_data.update(get_csrf_form_field(client))
-    return client.post(url, data=post_data)
-
-
-def _sign_up_in_session(client, email: str, additional_params: Dict = None):
-    post_dict = {
-        'fullname': FULLNAME,
-        'email': email,
-        'email2': email,
-        'name': USERNAME,
-        'password1': PASSWORD,
-        'password2': PASSWORD,
-        'user_info_accept_terms': '',
-    }
-    post_dict.update(additional_params or {})
-    return _post_in_session(client, h.url_for('hdx_user_onboarding.user-info'), post_dict)
-
-
-def _change_email_in_session(client, email: str):
-    return _post_in_session(client, h.url_for('hdx_user_onboarding.change_email'), {'email': email, 'email2': email})
+def _change_email_in_session(app: CKANTestApp, client, email: str):
+    return post_with_csrf(app, h.url_for('hdx_user_onboarding.change_email'), data={'email': email, 'email2': email},
+                          client=client)
 
 
 def _validation_email_recipients(mock_send_validation_email: MagicMock) -> list:
@@ -207,7 +186,7 @@ def test_shadow_account_email_cannot_change_during_signup(mock_send_validation_e
                                                           app: CKANTestApp):
     client = app.test_client()
     if scenario == 'pending-set-to-shadow':
-        _sign_up_in_session(client, GUEST_EMAIL)
+        _apply_for_user_account(app, {'email': GUEST_EMAIL, 'email2': GUEST_EMAIL}, client=client)
         user_obj = model.User.by_name(USERNAME)
         user_obj.state = 'shadow'
         model.Session.commit()
@@ -216,10 +195,10 @@ def test_shadow_account_email_cannot_change_during_signup(mock_send_validation_e
         shadow_user = _create_shadow_account(GUEST_EMAIL)
         assert shadow_user['action_performed'] == 'created-shadow-account'
         shadow_user_id = shadow_user['id']
-        additional_params = {'state': 'pending'} if scenario == 'shadow-claim-with-state' else None
-        _sign_up_in_session(client, GUEST_EMAIL, additional_params)
+        additional_params = {'state': 'pending'} if scenario == 'shadow-claim-with-state' else {}
+        _apply_for_user_account(app, dict(additional_params, email=GUEST_EMAIL, email2=GUEST_EMAIL), client=client)
 
-    _change_email_in_session(client, CHANGED_EMAIL)
+    _change_email_in_session(app, client, CHANGED_EMAIL)
 
     user_dict = _get_action('user_show')({'keep_email': True}, {'id': shadow_user_id})
     assert user_dict['email'] == GUEST_EMAIL
@@ -258,8 +237,8 @@ def test_shadow_account_owner_can_claim_it(mock_send_validation_email: MagicMock
 @mock.patch('ckanext.hdx_users.helpers.tokens.send_validation_email')
 def test_new_signup_can_change_email_in_same_session(mock_send_validation_email: MagicMock, app: CKANTestApp):
     client = app.test_client()
-    _sign_up_in_session(client, NEW_USER_EMAIL)
-    _change_email_in_session(client, CHANGED_EMAIL)
+    _apply_for_user_account(app, {'email': NEW_USER_EMAIL, 'email2': NEW_USER_EMAIL}, client=client)
+    _change_email_in_session(app, client, CHANGED_EMAIL)
 
     user_dict = _get_action('user_show')({'keep_email': True}, {'id': USERNAME})
     assert user_dict['email'] == CHANGED_EMAIL

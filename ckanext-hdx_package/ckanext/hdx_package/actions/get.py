@@ -524,22 +524,20 @@ def _generate_facet_queries_list(query_dict):
 
 
 def _remove_unwanted_dataset_properties(context, search_results):
-    dataset_list = search_results.get('results')
-    if dataset_list:
-        for dataset_dict in dataset_list:
-            dataset_dict.pop('maintainer_email', None)
+    dataset_list = search_results.get('results') or []
+    for dataset_dict in dataset_list:
+        dataset_dict.pop('maintainer_email', None)
 
     user = context.get('user')
     if context.get('ignore_auth') or (user and authz.is_sysadmin(user)):
         return
 
-    _remove_hidden_resource_properties(context, dataset_list or [])
+    _remove_hidden_resource_properties(context, dataset_list)
 
-    expanded_docs = [doc for expanded_group in (search_results.get('expanded') or {}).values()
-                     for doc in expanded_group.get('docs', [])]
-    for doc in (dataset_list or []) + expanded_docs:
-        doc.pop('data_dict', None)
-        doc.pop('validated_data_dict', None)
+    for expanded_group in (search_results.get('expanded') or {}).values():
+        for doc in expanded_group.get('docs', []):
+            doc.pop('data_dict', None)
+            doc.pop('validated_data_dict', None)
 
 
 def _remove_hidden_resource_properties(context, dataset_list, quarantined_resource_ids=()):

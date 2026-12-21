@@ -111,7 +111,7 @@ def _activity_call_or_none(user, variant):
         return None
 
 
-def _create_dataset_with_sdd_fields(name):
+def _create_dataset_with_sdd_fields(name, title=None, resource=None):
     dataset_dict = _get_action('package_create')(_context('testsysadmin'), {
         'package_creator': 'test function',
         'private': False,
@@ -123,10 +123,10 @@ def _create_dataset_with_sdd_fields(name):
         'license_id': 'hdx-other',
         'name': name,
         'notes': 'This is a dataset with SDD fields',
-        'title': name,
+        'title': title or name,
         'groups': [{'name': 'roger'}],
         'owner_org': 'hdx-test-org',
-        'resources': [{
+        'resources': [resource or {
             'url': 'https://example.org/sdd-file.csv',
             'resource_type': 'api',
             'format': 'CSV',
@@ -205,43 +205,26 @@ class TestHDXPackageShow(hdx_test_with_inds_and_orgs.HDXWithIndsAndOrgsTest):
         Permissions(HIDDEN_FIELDS_SDD_MANAGER).set_permissions(_context('testsysadmin'),
                                                                [Permissions.PERMISSION_MANAGE_SDD_REPORT])
 
-        dataset_dict = _get_action('package_create')(_context('testsysadmin'), {
-            'package_creator': 'test function',
-            'private': False,
-            'dataset_date': '[1960-01-01 TO 2012-12-31]',
-            'caveats': 'These are the caveats',
-            'license_other': 'TEST OTHER LICENSE',
-            'methodology': 'This is a test methodology',
-            'dataset_source': 'World Bank',
-            'license_id': 'hdx-other',
-            'name': HIDDEN_FIELDS_DATASET,
-            'notes': 'This is a dataset with hidden resource fields',
-            'title': 'Dataset with hidden resource fields',
-            'groups': [{'name': 'roger'}],
-            'owner_org': 'hdx-test-org',
-            'resources': [{
+        dataset_id, resource_id = _create_dataset_with_sdd_fields(
+            HIDDEN_FIELDS_DATASET, 'Dataset with hidden resource fields', {
                 'url': QUARANTINED_URL,
                 'resource_type': 'api',
                 'format': 'CSV',
                 'name': 'Resource with hidden fields',
-            }],
-        })
-        resource_id = dataset_dict['resources'][0]['id']
+            })
 
         _get_action('resource_patch')(_context('testsysadmin'), {
             'id': resource_id,
-            'sdd_report': SDD_REPORT,
-            'sensitive': SENSITIVE,
             'qa_hapi_report': QA_HAPI_REPORT,
             'hdx_data_dictionary': json.dumps([
                 {'field': 'col', 'label': 'Column', 'description': DATA_DICTIONARY_MARKER},
             ]),
         })
         _get_action('hdx_qa_resource_patch')(_context('testsysadmin'), {'id': resource_id, 'in_quarantine': True})
-        cls.app.post('/api/action/package_patch', json={'id': dataset_dict['id'], 'maintainer_email': MAINTAINER_EMAIL},
+        cls.app.post('/api/action/package_patch', json={'id': dataset_id, 'maintainer_email': MAINTAINER_EMAIL},
                      headers={'Authorization': cls.testsysadmin_token})
-        search.rebuild(package_id=dataset_dict['id'])
-        _get_action('follow_dataset')(_context(HIDDEN_FIELDS_PLAIN_USER), {'id': dataset_dict['id']})
+        search.rebuild(package_id=dataset_id)
+        _get_action('follow_dataset')(_context(HIDDEN_FIELDS_PLAIN_USER), {'id': dataset_id})
 
     def test_hdx_access_to_private_resource(self):
 

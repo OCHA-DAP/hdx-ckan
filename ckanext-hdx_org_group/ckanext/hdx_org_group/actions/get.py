@@ -4,7 +4,6 @@ Created on April 24, 2015
 @author: alexandru-m-g
 """
 import json
-import logging
 
 import ckan.lib.dictization as d
 import ckan.lib.navl.dictization_functions
@@ -16,8 +15,6 @@ import ckanext.hdx_org_group.helpers.country_helper as country_helper
 from ckan.common import c
 
 _validate = ckan.lib.navl.dictization_functions.validate
-
-log = logging.getLogger(__name__)
 
 config = tk.config
 get_action = tk.get_action
