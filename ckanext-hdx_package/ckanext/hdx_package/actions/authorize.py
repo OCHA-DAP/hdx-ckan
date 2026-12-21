@@ -281,11 +281,11 @@ def _request_has_valid_csrf_token() -> bool:
     return True
 
 
-def hdx_manage_resource_sdd_report(context: Context, data_dict: DataDict):
+def hdx_manage_resource_sdd_report(context: Context, data_dict: DataDict, allow_context_flags: bool = True):
     ignore_auth = context.get('ignore_auth', False)
     # we need to allow the `for_update`/`for_edit` context flag so that package_show and resource_show can keep the
     # "sensitive" and "sdd_report" fields when resource data is needed for updates
-    for_update_or_edit = context.get('for_update', False) or context.get('for_edit', False)
+    for_update_or_edit = allow_context_flags and (context.get('for_update', False) or context.get('for_edit', False))
 
     username_or_id = context.get('user')
     if not username_or_id:

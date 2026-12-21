@@ -229,10 +229,19 @@ class HDXSearchPlugin(plugins.SingletonPlugin):
 
         pkg_dict['title_string'] = unicodedata.normalize('NFKD', pkg_dict['title']).replace(r'\xc3', 'I')
         pkg_dict.pop('resource_grouping', None)
+        pkg_dict.pop('maintainer_email', None)
 
+        self.__remove_quarantined_resource_urls(pkg_dict)
         self.__process_dates_in_resource_extra(pkg_dict)
         # self.__process_dataset_date(pkg_dict)
         return pkg_dict
+
+    def __remove_quarantined_resource_urls(self, pkg_dict):
+        res_urls = pkg_dict.get('res_url')
+        in_quarantine_values = pkg_dict.get('res_extras_in_quarantine')
+        if res_urls and in_quarantine_values:
+            pkg_dict['res_url'] = ['' if in_quarantine else url
+                                   for url, in_quarantine in zip(res_urls, in_quarantine_values)]
 
     # def __process_dataset_date(self, pkg_dict):
     #     '''

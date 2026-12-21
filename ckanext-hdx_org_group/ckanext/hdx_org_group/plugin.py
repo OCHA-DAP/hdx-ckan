@@ -70,7 +70,6 @@ class HDXOrgGroupPlugin(plugins.SingletonPlugin, lib_plugins.DefaultOrganization
             'organization_member_delete': hdx_org_actions.organization_member_delete,
             'organization_member_create': hdx_org_actions.organization_member_create,
             # 'hdx_trigger_screencap': get_actions.hdx_trigger_screencap,
-            'hdx_get_locations_info_from_rw': get_actions.hdx_get_locations_info_from_rw,
             'invalidate_data_completeness_for_location': update_actions.invalidate_data_completeness_for_location,
             'hdx_organization_follower_list': get_actions.hdx_organization_follower_list,
             'hdx_user_invite': create_actions.hdx_user_invite,

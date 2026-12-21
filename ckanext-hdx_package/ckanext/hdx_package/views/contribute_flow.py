@@ -51,7 +51,7 @@ def new(id=None, action_name='package_create'):
     dataset_dict = None
     try:
         if id:
-            dataset_dict = _get_action('package_show_edit')(context, {'id': id})
+            dataset_dict = _get_action('package_show_edit')(dict(context), {'id': id})
             owner_org = dataset_dict.get('organization')
             if owner_org:
                 dataset_dict['owner_org_name'] = owner_org.get('name')
