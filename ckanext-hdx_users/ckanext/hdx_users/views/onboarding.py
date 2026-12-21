@@ -141,7 +141,11 @@ class UserOnboardingView(MethodView):
                 context['ignore_auth'] = True
                 context['auth_user_obj'] = user_obj
                 data_dict['id'] = user_obj.id
-                user_dict = get_action('user_update')(context, data_dict)
+                update_dict = {key: data_dict[key] for key in
+                               ('id', 'name', 'fullname', 'email', 'email2', 'password1', 'password2')
+                               if key in data_dict}
+                update_dict['state'] = 'shadow'
+                user_dict = get_action('user_update')(context, update_dict)
                 user_dict['email'] = data_dict.get('email')
                 _save_user_info_in_extras(user_dict, data_dict)
             except NotAuthorized:
@@ -186,7 +190,10 @@ class UserOnboardingView(MethodView):
             validation_link=h.url_for('hdx_user_onboarding.validate_account', token=token['token'], qualified=True)
         )
 
-        session['user_info_id'] = user_dict.get('id')
+        if user_obj:
+            session.pop('user_info_id', None)
+        else:
+            session['user_info_id'] = user_dict.get('id')
         session['user_info_email'] = user_dict.get('email')
 
         if user_obj and _ignore_auth and _auth_user_obj:
@@ -267,6 +274,9 @@ def change_email() -> str:
             }
 
             user_dict = get_action('user_show')(context, {'id': user_id})
+
+            if user_dict.get('state') == 'shadow':
+                return abort(404, _(u'Page not found'))
 
             is_user_validated_and_token_disabled = tokens.is_user_validated_and_token_disabled(user_dict)
             if is_user_validated_and_token_disabled:
