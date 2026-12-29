@@ -153,7 +153,7 @@ def do_geo_transformation_process(context, result_dict):
     :rtype: bool
     '''
 
-    user = context.get('user') or c.user or c.author
+    user = context.get('user') or c.user
 
     ctx = {'model': model, 'session': model.Session,
                'api_version': 3, 'for_edit': True,

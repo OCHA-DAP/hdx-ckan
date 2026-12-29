@@ -56,7 +56,7 @@ def show(member_id):
 def list():
     """ List member requests """
     context = {'model': model, 'session': model.Session,
-               'user': g.user or g.author}
+               'user': g.user}
     try:
         member_requests = get_action('member_request_list')(context, {})
         extra_vars = {'member_requests': member_requests}
@@ -68,7 +68,7 @@ def list():
 def new(data=None, errors=None, error_summary=None):
     """ new member request """
     context = {'model': model, 'session': model.Session,
-               'user': g.user or g.author,
+               'user': g.user,
                'save': 'save' in request.form,
                'parent': request.args.get('parent', None)}
     try:
@@ -115,7 +115,7 @@ def process():
 def cancel(member_id):
     """ cancel membership request """
     context = {'model': model, 'session': model.Session,
-               'user': g.user or g.author}
+               'user': g.user}
     try:
         get_action('member_request_cancel')(context, {"member": member_id})
         return h.redirect_to('organizations_index')
@@ -140,7 +140,7 @@ def show_organization(organization_id):
 def membership_cancel(organization_id):
     """ cancel membership (not request). """
     context = {'model': model, 'session': model.Session,
-               'user': g.user or g.author}
+               'user': g.user}
     try:
         get_action('member_request_membership_cancel')(context, {"organization_id": organization_id})
         h.redirect_to('organizations_index')
@@ -163,7 +163,7 @@ ytp_request.add_url_rule(u'/membership-cancel/<organization_id>', view_func=memb
 
 def _process(member_id, approve_status):
     context = {'model': model, 'session': model.Session,
-               'user': g.user or g.author}
+               'user': g.user}
     data_dict = {"member": member_id, "approve": approve_status}
     try:
         get_action('member_request_process')(context, data_dict)
