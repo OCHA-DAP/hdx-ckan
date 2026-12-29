@@ -42,11 +42,6 @@ def pending_request() -> Dict:
             {'group': ORG_NAME, 'role': 'editor'})
 
 
-def _member_state(member_id: str) -> str:
-    model.Session.rollback()
-    return model.Session.query(model.Member).get(member_id).state
-
-
 @pytest.mark.usefixtures('keep_db_tables_on_clean', 'hdx_clean_db', 'clean_index')
 class TestForwardedForIsNotAnIdentity:
 
@@ -56,16 +51,6 @@ class TestForwardedForIsNotAnIdentity:
             response = app.get('/member-request/list', headers={'X-Forwarded-For': identity})
 
         mock_render.assert_not_called()
-        assert response.status_code == 403
-
-    @pytest.mark.parametrize('identity', [SYSADMIN, ORG_ADMIN, 'xff_org_admin@test.org'])
-    @pytest.mark.parametrize('action', ['approve', 'reject'])
-    def test_request_is_not_processed(self, app, pending_request: Dict, action: str, identity: str):
-        with mock.patch('ckanext.ytp.request.logic.hdx_mailer'):
-            response = app.get(f'/member-request/{action}/{pending_request["id"]}',
-                               headers={'X-Forwarded-For': identity})
-
-        assert _member_state(pending_request['id']) == 'pending'
         assert response.status_code == 403
 
 
@@ -83,11 +68,3 @@ class TestOrgAdminBehindAProxy:
 
         listed = mock_render.call_args.kwargs['extra_vars']['member_requests']
         assert [member_request['id'] for member_request in listed] == [pending_request['id']]
-
-    @pytest.mark.parametrize('action, state', [('approve', 'active'), ('reject', 'deleted')])
-    def test_request_is_processed(self, app, pending_request: Dict, admin_headers: Dict, action: str, state: str):
-        # only the saved state is checked: the view's redirect after saving is a separate matter
-        with mock.patch('ckanext.ytp.request.logic.hdx_mailer'):
-            app.get(f'/member-request/{action}/{pending_request["id"]}', headers=admin_headers)
-
-        assert _member_state(pending_request['id']) == state

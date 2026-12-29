@@ -95,36 +95,6 @@ def new(data=None, errors=None, error_summary=None):
         return render("request/new.html")
 
 
-def reject(member_id):
-    """ reject member request """
-    return _process(member_id, False)
-
-
-def approve(member_id):
-    """ approve member request """
-    return _process(member_id, True)
-
-
-def process():
-    """ Process (reject or approve) membership request """
-    member_id = request.args.get('member_id')
-    approve_status = request.args.get('approve')
-    return _process(member_id, approve_status == 'true')
-
-
-def cancel(member_id):
-    """ cancel membership request """
-    context = {'model': model, 'session': model.Session,
-               'user': g.user}
-    try:
-        get_action('member_request_cancel')(context, {"member": member_id})
-        return h.redirect_to('organizations_index')
-    except NotAuthorized:
-        abort(403, NOT_AUTH_MESSAGE)
-    except NotFound:
-        abort(404, _('Request not found'))
-
-
 def show_organization(organization_id):
     try:
         member = get_user_member(organization_id)
@@ -137,41 +107,10 @@ def show_organization(organization_id):
         abort(404, _('Request not found'))
 
 
-def membership_cancel(organization_id):
-    """ cancel membership (not request). """
-    context = {'model': model, 'session': model.Session,
-               'user': g.user}
-    try:
-        get_action('member_request_membership_cancel')(context, {"organization_id": organization_id})
-        h.redirect_to('organizations_index')
-    except NotAuthorized:
-        abort(403, NOT_AUTH_MESSAGE)
-    except NotFound:
-        abort(404, _('Request not found'))
-
-
 ytp_request.add_url_rule(u'/show/<member_id>', view_func=show)
 ytp_request.add_url_rule(u'/list', view_func=list)
 ytp_request.add_url_rule(u'/new', view_func=new, methods=[u'GET', u'POST'])
-ytp_request.add_url_rule(u'/reject/<member_id>', view_func=reject)
-ytp_request.add_url_rule(u'/approve/<member_id>', view_func=approve)
-ytp_request.add_url_rule(u'/process', view_func=process)
-ytp_request.add_url_rule(u'/cancel/<member_id>', view_func=cancel)
 ytp_request.add_url_rule(u'/show-organization/<organization_id>', view_func=show_organization)
-ytp_request.add_url_rule(u'/membership-cancel/<organization_id>', view_func=membership_cancel)
-
-
-def _process(member_id, approve_status):
-    context = {'model': model, 'session': model.Session,
-               'user': g.user}
-    data_dict = {"member": member_id, "approve": approve_status}
-    try:
-        get_action('member_request_process')(context, data_dict)
-        h.redirect_to('member_request_list')
-    except NotAuthorized:
-        abort(403, NOT_AUTH_MESSAGE)
-    except NotFound:
-        abort(404, _('Request not found'))
 
 
 def _get_available_roles(user=None, context=None):
