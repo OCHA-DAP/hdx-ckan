@@ -259,7 +259,7 @@ class ResourceDownloadAnalyticsSender(AbstractAnalyticsSender):
 
         try:
             context = {'model': model, 'session': model.Session,
-                       'user': g.user or g.author, 'auth_user_obj': g.userobj}
+                       'user': g.user, 'auth_user_obj': g.userobj}
             dataset_dict = get_action('package_show')(context, {'id': package_id})
             resource_dict = next(r for r in dataset_dict.get('resources', {}) if r.get('id') == resource_id)
             location_names, location_ids = extract_locations(dataset_dict)
@@ -486,7 +486,7 @@ class AbstractResourceAnalyticsSender(AbstractAnalyticsSender):
 
         try:
             context = {'model': model, 'session': model.Session,
-                       'user': g.user or g.author, 'auth_user_obj': g.userobj}
+                       'user': g.user, 'auth_user_obj': g.userobj}
             location_names, location_ids = extract_locations(dataset_dict)
             dataset_title = dataset_dict.get('title', dataset_dict.get('name'))
             dataset_is_cod = is_cod(dataset_dict) == 'true'
@@ -539,7 +539,7 @@ class MetadataDownloadAnalyticsSender(AbstractAnalyticsSender):
         event_source = 'direct' if is_external_referer() else 'web'
 
         authenticated = True if g.userobj else False
-        context = {'model': model, 'session': model.Session, 'user': g.user or g.author, 'auth_user_obj': g.userobj}
+        context = {'model': model, 'session': model.Session, 'user': g.user, 'auth_user_obj': g.userobj}
 
         if package_id:
             try:

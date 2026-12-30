@@ -179,9 +179,9 @@ def member_delete(id):
             admins = []
             for admin_tuple in org_admins:
                 admin_id = admin_tuple[0]
-                admins.append(h.hdx_get_user_info(admin_id))
-            admins_with_email = [{'display_name': admin.get('display_name'), 'email': admin.get('email')} for
-                                 admin in admins if admin['email']]
+                admins.append(model.User.get(admin_id))
+            admins_with_email = [{'display_name': admin.display_name, 'email': admin.email} for
+                                 admin in admins if admin.email]
             user_display_name = usr_obj.display_name or usr_obj.fullname
             subject = u'HDX Organisation ' + org_obj.display_name + ' membership removal'
             email_data = {
@@ -411,9 +411,9 @@ def _send_membership_confirmation(org_display_name, org_id, role, user_info):
     admins = []
     for admin_tuple in org_admins:
         admin_id = admin_tuple[0]
-        admins.append(h.hdx_get_user_info(admin_id))
-    admins_with_email = [{'display_name': admin.get('display_name'), 'email': admin.get('email')} for admin in
-                         admins if admin['email']]
+        admins.append(model.User.get(admin_id))
+    admins_with_email = [{'display_name': admin.display_name, 'email': admin.email} for admin in
+                         admins if admin.email]
     subject = u'New ' + role + ' added to HDX organisation ' + org_display_name
     email_data = {
         'user_fullname': user_info.display_name or user_info.fullname,

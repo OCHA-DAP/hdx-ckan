@@ -180,7 +180,7 @@ def hdx_show_subnational(key, data, errors, context):
 def find_package_creator(key, data, errors, context):
     current_creator = data.get(key)
     if not current_creator:
-        user = c.user or c.author
+        user = c.user
         if user:
             data[key] = user
             current_creator = user

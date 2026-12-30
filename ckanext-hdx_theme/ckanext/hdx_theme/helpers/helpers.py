@@ -275,7 +275,7 @@ def get_group_members(grp_id):
 
 def hdx_get_user_info(user_id):
     context = {'model': model, 'session': model.Session,
-               'user': c.user or c.author}
+               'user': c.user}
     try:
         user = tk.get_action('hdx_basic_user_info')(context, {'id': user_id})
     except logic.NotAuthorized:
@@ -285,7 +285,7 @@ def hdx_get_user_info(user_id):
 
 def hdx_get_org_member_info(user_id, org_name=None):
     context = {'model': model, 'session': model.Session,
-               'user': c.user or c.author}
+               'user': c.user}
 
     if org_name:
         org_list = [{'name': org_name}]
@@ -554,7 +554,7 @@ def hdx_user_count(only_sysadmin=False, include_site_user=False):
 
 def hdx_member_roles_list():
     context = {'model': model, 'session': model.Session,
-               'user': c.user or c.author}
+               'user': c.user}
     return tk.get_action('member_roles_list')(context, {})
 
 
@@ -586,7 +586,7 @@ def escaped_dump_json(obj, **kw):
 
 def hdx_group_followee_list():
     context = {'model': model, 'session': model.Session,
-               'user': c.user or c.author, 'auth_user_obj': c.userobj,
+               'user': c.user, 'auth_user_obj': c.userobj,
                'for_view': True}
 
     list = logic.get_action('group_followee_list')(
@@ -1058,7 +1058,7 @@ def _get_context():
     return {
         'model': model,
         'session': model.Session,
-        'user': c.user or c.author,
+        'user': c.user,
         'auth_user_obj': c.userobj
     }
 

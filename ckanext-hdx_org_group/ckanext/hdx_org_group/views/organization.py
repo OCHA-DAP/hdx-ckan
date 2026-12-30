@@ -285,7 +285,7 @@ def download_organization_stats(id):
     context: Context = {
         'model': model,
         'session': model.Session,
-        'user': g.user or g.author,
+        'user': g.user,
         'auth_user_obj': g.userobj
     }
 

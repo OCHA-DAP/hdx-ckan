@@ -44,7 +44,7 @@ def edit(id):
 def new(id=None, action_name='package_create'):
     context = {
         'model': model, 'session': model.Session,
-        'user': g.user or g.author, 'auth_user_obj': g.userobj,
+        'user': g.user, 'auth_user_obj': g.userobj,
         'save': 'save' in request.form,
         'contribute_flow': True
     }
@@ -181,7 +181,7 @@ def _save_or_update(context, package_type=None):
 
 def validate(package_type=None):
     context = {'model': model, 'session': model.Session,
-               'user': g.user or g.author, 'auth_user_obj': g.userobj,
+               'user': g.user, 'auth_user_obj': g.userobj,
                'save': 'save' in request.args}
     data_dict = {}
     save_type = request.form.get('save')

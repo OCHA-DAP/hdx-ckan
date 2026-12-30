@@ -157,7 +157,7 @@ def read(id):
     pkg_dict['social_mail_body'] = _('Description:%0D%0A') + h.markdown_extract(
         notes) + ' %0D%0A'
 
-    membership = membership_data.get_membership_by_user(g.user or g.author, pkg.owner_org, g.userobj)
+    membership = membership_data.get_membership_by_user(g.user, pkg.owner_org, g.userobj)
 
     user_has_edit_rights = h.check_access('package_update', {'id': pkg_dict['id']})
 
@@ -265,7 +265,7 @@ def _get_org_extras(org_id):
     if not org_id:
         return {}
     context = {'model': model, 'session': model.Session,
-               'user': g.user or g.author,
+               'user': g.user,
                'include_datasets': False,
                'for_view': True}
     data_dict = {'id': org_id}
@@ -329,7 +329,7 @@ def delete(id):
         return h.redirect_to('hdx_contribute.edit', id=id)
 
     context = {'model': model, 'session': model.Session,
-               'user': g.user or g.author, 'auth_user_obj': g.userobj}
+               'user': g.user, 'auth_user_obj': g.userobj}
 
     try:
         check_access('package_delete', context, {'id': id})
@@ -360,7 +360,7 @@ def package_metadata(id):
     context = {
         'model': model,
         'session': model.Session,
-        'user': g.user or g.author,
+        'user': g.user,
         'auth_user_obj': g.userobj
     }
 
@@ -437,7 +437,7 @@ def resource_metadata(id, resource_id):
     context = {
         'model': model,
         'session': model.Session,
-        'user': g.user or g.author,
+        'user': g.user,
         'auth_user_obj': g.userobj
     }
 
@@ -552,7 +552,7 @@ class DatasetContactContributorView(MethodView):
         context = {
             u'model': model,
             u'session': model.Session,
-            u'user': g.user or g.author,
+            u'user': g.user,
             u'auth_user_obj': g.userobj,
         }
 
@@ -618,7 +618,7 @@ class DatasetContactContributorView(MethodView):
         context = {
             u'model': model,
             u'session': model.Session,
-            u'user': g.user or g.author,
+            u'user': g.user,
             u'auth_user_obj': g.userobj,
         }
 
@@ -656,7 +656,7 @@ class DatasetRequestAccessView(MethodView):
         context = {
             u'model': model,
             u'session': model.Session,
-            u'user': g.user or g.author,
+            u'user': g.user,
             u'auth_user_obj': g.userobj,
         }
 
@@ -730,7 +730,7 @@ class DatasetRequestAccessView(MethodView):
         context = {
             u'model': model,
             u'session': model.Session,
-            u'user': g.user or g.author,
+            u'user': g.user,
             u'auth_user_obj': g.userobj,
         }
 

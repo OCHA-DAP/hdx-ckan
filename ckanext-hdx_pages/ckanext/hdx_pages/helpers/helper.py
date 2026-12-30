@@ -6,7 +6,7 @@ import ckan.lib.helpers as h
 
 
 def hdx_events_list():
-    context = {'model': model, 'session': model.Session, 'user': c.user or c.author, 'auth_user_obj': c.userobj}
+    context = {'model': model, 'session': model.Session, 'user': c.user, 'auth_user_obj': c.userobj}
 
     events = logic.get_action('page_list')(context, {})
     archived = []

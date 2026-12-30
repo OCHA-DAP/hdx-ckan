@@ -4,17 +4,17 @@
 #
 #    pip-compile --output-file=requirements.txt requirements.in
 #
--e git+https://github.com/OCHA-DAP/ckanext-requestdata.git@3.0.42#egg=ckanext-requestdata
+-e git+https://github.com/OCHA-DAP/ckanext-requestdata.git@3.0.43#egg=ckanext-requestdata
     # via -r requirements.in
 -e git+https://github.com/OCHA-DAP/ckanext-s3filestore.git@0.8.3#egg=ckanext-s3filestore
     # via -r requirements.in
 -e git+https://github.com/OCHA-DAP/ckanext-security.git@1.71.2#egg=ckanext-security
     # via -r requirements.in
--e git+https://github.com/OCHA-DAP/ckanext-showcase.git@1.5.5#egg=ckanext-showcase
+-e git+https://github.com/OCHA-DAP/ckanext-showcase.git@1.5.6#egg=ckanext-showcase
     # via -r requirements.in
 -e git+https://github.com/datopian/ckanext-sitemap.git@88fb3b6242a64f58fbdb0f76c089c5b5c2984bf9#egg=ckanext-sitemap
     # via -r requirements.in
--e git+https://github.com/OCHA-DAP/datapusher-plus.git@0.5.104#egg=datapusher-plus
+-e git+https://github.com/OCHA-DAP/datapusher-plus.git@0.6.104#egg=datapusher-plus
     # via -r requirements.in
 alembic==1.13.2
     # via -r requirements.in

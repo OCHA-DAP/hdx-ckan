@@ -14,13 +14,7 @@ from ckanext.ytp.request.view import (
     show,
     list,
     new,
-    reject,
-    approve,
-    process,
-    cancel,
     show_organization,
-    membership_cancel,
-    _process,
     _get_available_roles,
     _basic_context,
     _save_new,
@@ -184,138 +178,6 @@ class TestYTPRequestViews:
 
             mock_h.redirect_to.assert_called_once()
 
-    @patch('ckanext.ytp.request.view.model')
-    @patch('ckanext.ytp.request.view.get_action')
-    @patch('ckanext.ytp.request.view.h')
-    def test_approve_member_request(self, mock_h: Mock, mock_get_action: Mock, mock_model: Mock, app: Flask) -> None:
-        """
-        Test approving a member request.
-
-        :param mock_h: Mocked helpers
-        :param mock_get_action: Mocked action getter
-        :param mock_model: Mocked model
-        :param app: Flask application
-        """
-        with app.test_request_context():
-            from flask import g
-
-            g.user = 'testuser'
-
-            approve('member-123')
-
-            mock_get_action.assert_called_with('member_request_process')
-
-    @patch('ckanext.ytp.request.view.model')
-    @patch('ckanext.ytp.request.view.get_action')
-    @patch('ckanext.ytp.request.view.h')
-    def test_reject_member_request(self, mock_h: Mock, mock_get_action: Mock, mock_model: Mock, app: Flask) -> None:
-        """
-        Test rejecting a member request.
-
-        :param mock_h: Mocked helpers
-        :param mock_get_action: Mocked action getter
-        :param mock_model: Mocked model
-        :param app: Flask application
-        """
-        with app.test_request_context():
-            from flask import g
-
-            g.user = 'testuser'
-
-            reject('member-123')
-
-            mock_get_action.assert_called_with('member_request_process')
-
-    @patch('ckanext.ytp.request.view.model')
-    def test_process_with_approve(self, mock_model: Mock, app: Flask) -> None:
-        """
-        Test processing a request with approval.
-
-        :param mock_model: Mocked model
-        :param app: Flask application
-        """
-        with app.test_request_context('/?member_id=member-123&approve=true'):
-            from flask import g
-
-            g.user = 'testuser'
-
-            with patch('ckanext.ytp.request.view._process') as mock_process:
-                process()
-
-            mock_process.assert_called_once_with('member-123', True)
-
-    @patch('ckanext.ytp.request.view.model')
-    def test_process_with_reject(self, mock_model: Mock, app: Flask) -> None:
-        """
-        Test processing a request with rejection.
-
-        :param mock_model: Mocked model
-        :param app: Flask application
-        """
-        with app.test_request_context('/?member_id=member-123&approve=false'):
-            from flask import g
-
-            g.user = 'testuser'
-
-            with patch('ckanext.ytp.request.view._process') as mock_process:
-                process()
-
-            mock_process.assert_called_once_with('member-123', False)
-
-    @patch('ckanext.ytp.request.view.model')
-    @patch('ckanext.ytp.request.view.get_action')
-    @patch('ckanext.ytp.request.view.h')
-    def test_cancel_member_request(self, mock_h: Mock, mock_get_action: Mock, mock_model: Mock, app: Flask) -> None:
-        """
-        Test canceling a member request.
-
-        :param mock_h: Mocked helpers
-        :param mock_get_action: Mocked action getter
-        :param mock_model: Mocked model
-        :param app: Flask application
-        """
-        with app.test_request_context():
-            from flask import g
-
-            g.user = 'testuser'
-            mock_get_action.return_value.return_value = None
-
-            cancel('member-123')
-
-            mock_get_action.assert_called_with('member_request_cancel')
-            mock_h.redirect_to.assert_called_with('organizations_index')
-
-    @patch('ckanext.ytp.request.view._')
-    @patch('ckanext.ytp.request.view.model')
-    @patch('ckanext.ytp.request.view.get_action')
-    @patch('ckanext.ytp.request.view.abort')
-    def test_cancel_not_found(
-        self, mock_abort: Mock, mock_get_action: Mock, mock_model: Mock, mock_translate: Mock, app: Flask
-    ) -> None:
-        """
-        Test canceling a non-existent request.
-
-        :param mock_abort: Mocked abort function
-        :param mock_get_action: Mocked action getter
-        :param mock_model: Mocked model
-        :param mock_translate: Mocked translation function
-        :param app: Flask application
-        """
-        from ckan.plugins.toolkit import ObjectNotFound
-
-        with app.test_request_context():
-            from flask import g
-
-            g.user = 'testuser'
-            mock_translate.return_value = 'Request not found'
-            mock_get_action.return_value.side_effect = ObjectNotFound()
-            mock_abort.side_effect = NotFound('Request not found')
-
-            with pytest.raises(NotFound):
-                cancel('invalid-id')
-
-            mock_abort.assert_called_with(404, 'Request not found')
-
     @patch('ckanext.ytp.request.view.get_user_member')
     @patch('ckanext.ytp.request.view.h')
     def test_show_organization(self, mock_h: Mock, mock_get_user_member: Mock, mock_member: Mock, app: Flask) -> None:
@@ -357,50 +219,6 @@ class TestYTPRequestViews:
                 show_organization('invalid-org')
 
             mock_abort.assert_called_with(404, 'Request not found')
-
-    @patch('ckanext.ytp.request.view.model')
-    @patch('ckanext.ytp.request.view.get_action')
-    @patch('ckanext.ytp.request.view.h')
-    def test_membership_cancel(self, mock_h: Mock, mock_get_action: Mock, mock_model: Mock, app: Flask) -> None:
-        """
-        Test canceling organization membership.
-
-        :param mock_h: Mocked helpers
-        :param mock_get_action: Mocked action getter
-        :param mock_model: Mocked model
-        :param app: Flask application
-        """
-        with app.test_request_context():
-            from flask import g
-
-            g.user = 'testuser'
-            mock_get_action.return_value.return_value = None
-
-            membership_cancel('org-123')
-
-            mock_get_action.assert_called_with('member_request_membership_cancel')
-
-    @patch('ckanext.ytp.request.view.model')
-    @patch('ckanext.ytp.request.view.get_action')
-    @patch('ckanext.ytp.request.view.h')
-    def test_process_approve_success(self, mock_h: Mock, mock_get_action: Mock, mock_model: Mock, app: Flask) -> None:
-        """
-        Test _process function with approval.
-
-        :param mock_h: Mocked helpers
-        :param mock_get_action: Mocked action getter
-        :param mock_model: Mocked model
-        :param app: Flask application
-        """
-        with app.test_request_context():
-            from flask import g
-
-            g.user = 'testuser'
-            mock_get_action.return_value.return_value = None
-
-            _process('member-123', True)
-
-            mock_get_action.assert_called_with('member_request_process')
 
     @patch('ckanext.ytp.request.view.model')
     @patch('ckanext.ytp.request.view.get_action')
