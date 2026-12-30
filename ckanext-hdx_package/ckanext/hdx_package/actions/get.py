@@ -1268,7 +1268,7 @@ def hdx_test_recommend_tags(context, data_dict):
 def hdx_get_s3_link_for_resource(context, data_dict):
     resource_id = get_or_bust(data_dict, 'id')
     context = {'model': model, 'session': model.Session,
-               'user': g.user or g.author, 'auth_user_obj': g.userobj}
+               'user': g.user, 'auth_user_obj': g.userobj}
 
     # this does check_access('resource_show') so we don't need to do the check
     res_dict = get_action('resource_show')(context, {'id': resource_id})

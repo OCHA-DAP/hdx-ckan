@@ -234,6 +234,10 @@ def hdx_basic_user_info(context, data_dict):
             org_num = counting.count_user_orgs(id)
             grp_num = counting.count_user_grps(id)
             result = _create_user_dict(user_obj, ds_num=ds_num, org_num=org_num, grp_num=grp_num)
+            # Same rule as core's user_show: only the account's owner and sysadmins get the email
+            requester = context.get('user')
+            if requester != user_obj.name and not authz.is_sysadmin(requester):
+                del result['email']
     return result
 
 

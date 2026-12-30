@@ -35,7 +35,7 @@ def _get_org_extras(org_id):
     if not org_id:
         return {}
     context = {'model': model, 'session': model.Session,
-               'user': g.user or g.author,
+               'user': g.user,
                'include_datasets': False,
                'for_view': True}
     data_dict = {'id': org_id}

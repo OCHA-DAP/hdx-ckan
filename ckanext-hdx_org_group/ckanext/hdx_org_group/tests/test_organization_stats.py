@@ -122,6 +122,29 @@ class TestStatsOrg(object):
         assert result.mimetype == 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
 
+@pytest.mark.usefixtures('keep_db_tables_on_clean', 'hdx_clean_db', 'clean_index', 'setup_data')
+@mock.patch('ckanext.hdx_org_group.helpers.organization_helper._get_mixpanel_data')
+class TestDownloadStatsForwardedFor(object):
+
+    @pytest.mark.parametrize('identity', [SYSADMIN, ADMIN, ADMIN_EMAIL])
+    def test_denied_to_account_named_in_forwarded_for(self, mock_get_mixpanel_data, app, identity):
+        url = h.url_for('hdx_org.download_organization_stats', id=ORG_NAME)
+
+        result = app.get(url, headers={'X-Forwarded-For': identity})
+
+        assert result.status_code == 403
+        mock_get_mixpanel_data.assert_not_called()
+
+    def test_allowed_to_org_admin_behind_a_proxy(self, mock_get_mixpanel_data, app):
+        token = factories.APIToken(user=ADMIN, expires_in=2, unit=60 * 60)['token']
+        url = h.url_for('hdx_org.download_organization_stats', id=ORG_NAME)
+
+        result = app.get(url, headers={'Authorization': token, 'X-Forwarded-For': '203.0.113.7'})
+
+        assert result.status_code == 200
+        mock_get_mixpanel_data.assert_called_once()
+
+
 
 
 

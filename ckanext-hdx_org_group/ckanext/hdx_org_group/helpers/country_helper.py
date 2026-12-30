@@ -270,7 +270,7 @@ def _get_data_completeness(location_code):
 
 def get_not_filtered_facet_info(country_dict):
     context = {'model': model, 'session': model.Session,
-               'user': c.user or c.author, 'for_view': True,
+               'user': c.user, 'for_view': True,
                'auth_user_obj': c.userobj}
 
     fq = 'groups:"{}" +dataset_type:dataset'.format(country_dict.get('name'))
