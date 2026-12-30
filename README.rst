@@ -16,8 +16,17 @@ HDX is open-source and is based on
 
 Documentation
 -------------
+* `Local development setup <docs/local-development.md>`_
 * `Technical Documentation <ckanext-hdx_theme/docs/README.rst>`_
 * `Documentation about the HDX platform, tools and data <https://data.humdata.org/faq>`_
+
+
+Local development
+-----------------
+Run HDX locally with the VS Code dev container, or use the Docker Compose test
+stack. The `local development setup guide <docs/local-development.md>`_ covers
+CKAN and extension installation, PostgreSQL/PostGIS and Solr setup, the HDX
+theme, and running tests.
 
 
 BrowserStack
